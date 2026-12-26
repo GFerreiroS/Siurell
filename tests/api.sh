@@ -545,7 +545,8 @@ responde 'Instrucciones públicas' 200
 
 seccion 'Actividad y GitHub'
 admin GET /events
-es 'Sin problemas' '200 []' "$codigo $(jq -c . "$tmp/cuerpo")"
+# La máquina de antes ya no envía: en un equipo lento da tiempo a que se avise de ello.
+es 'Sin problemas' '200 []' "$codigo $(jq -c 'map(select(.kind != "machine" or .detail != "No signal"))' "$tmp/cuerpo")"
 admin PUT /discord '{"webhook":"https://example.com/api/webhooks/1/a"}'
 responde 'Solo webhooks de Discord' '422 validation'
 admin POST /discord/test '{}'
