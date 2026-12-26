@@ -76,7 +76,7 @@ curl -sS --fail-with-body --max-time 10 -H @- -H 'Content-Type: application/json
     "description": "Movies and TV shows",
     "icon": "film",
     "tags": ["home"],
-    "via_tailscale": true,
+    "network": "Tailscale",
     "ttl_seconds": 180
   }'
 ```
@@ -91,7 +91,7 @@ curl -sS --fail-with-body --max-time 10 -H @- -H 'Content-Type: application/json
 | `name` | Required the first time. Up to 100 characters. |
 | `url` | The one the person will open **from their browser**: `http` or `https`, never `localhost`. No username or password. **Leave it out if there is nothing to open**, as in a crawler or a bot: it is listed separately, under “Background”. |
 | `ttl_seconds` | From 30 to 86400. How long each report is valid. Without it, the dashboard doesn't show whether it's running. |
-| `via_tailscale` | `true` if it can only be reached through Tailscale. |
+| `network` | Name of the network it is reached through: `Tailscale`, `WireGuard`, `Office VPN`… It is only a label. |
 | `info` | Any data you want to show. See [Send data](#send-data-info). |
 | `description`, `version` | Short text. |
 | `tags` | List of texts, without commas. |
@@ -253,7 +253,7 @@ service() {
 failed=0
 service jellyfin http://127.0.0.1:8096/ '{
   "id": "jellyfin", "name": "Jellyfin", "url": "http://100.64.0.2:8096/",
-  "icon": "film", "via_tailscale": true, "ttl_seconds": 180
+  "icon": "film", "network": "Tailscale", "ttl_seconds": 180
 }'
 exit "$failed"
 ```

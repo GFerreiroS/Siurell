@@ -31,12 +31,12 @@ pub fn toggle_tag(query: &str, tag: &str) -> String {
 }
 
 /// Tienen que aparecer todas las palabras. Las que empiezan por `#` solo buscan en las etiquetas, tanto las
-/// del servicio como las de su máquina.
+/// del servicio como las de su máquina, y en la red.
 pub fn matches(service: &Service, host: Option<&Host>, words: &[String]) -> bool {
     if words.is_empty() {
         return true;
     }
-    let tags = || service.tags.iter().chain(host.iter().flat_map(|h| &h.tags));
+    let tags = || service.tags.iter().chain(&service.network).chain(host.iter().flat_map(|h| &h.tags));
     let mut text = [
         service.title(),
         &service.name,

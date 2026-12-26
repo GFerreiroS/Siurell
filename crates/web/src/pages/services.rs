@@ -39,7 +39,7 @@ use crate::{
     icons::{Icon, ServiceIcon, image_url},
     look::{open_site, tab},
     motion::rearrange,
-    reach::{Reach, Reachability, TailnetNotice, use_reach},
+    reach::{NetworkNotice, Reach, Reachability, use_reach},
     store::{Store, use_store},
     ui::{Confirm, Fold, Sheet, unique_id},
 };
@@ -233,6 +233,14 @@ fn Catalog() -> impl IntoView {
             services.filter(|s| !s.archived).flat_map(|s| s.tags.iter().cloned()).collect::<BTreeSet<_>>()
         })
     });
+    // Las redes también filtran, si no van todos por la misma.
+    let networks = Memo::new(move |_| {
+        let used = with_services(store, |services| {
+            services.filter(|s| !s.archived).map(|s| s.network.clone()).collect::<BTreeSet<_>>()
+        });
+        let used = if used.len() > 1 { used } else { BTreeSet::new() };
+        used.into_iter().flatten().filter(|name| !tags.read().contains(name)).collect::<Vec<_>>()
+    });
     // La etiqueta que se está cambiando. `None`: una nueva.
     let (editing, edited) = (RwSignal::new(false), RwSignal::new(None::<String>));
     let edit_tag = move |tag: Option<String>| {
@@ -303,6 +311,7 @@ fn Catalog() -> impl IntoView {
                             edit_tag(Some(tag.clone()));
                         } />
                     </For>
+                    <For each=move || networks.get() key=String::clone let:tag><Tag tag /></For>
                     <button class="bare home-tag add" on:click=move |_| edit_tag(None)><Icon name="plus" />"New tag"</button>
                 </div>
             </Show>
@@ -353,7 +362,7 @@ fn Catalog() -> impl IntoView {
             }) />
         </Show>
         // Al final: aparece a los pocos segundos y empujaría lo que tenga debajo.
-        <TailnetNotice />
+        <NetworkNotice />
         <GroupEditor kind=Kind::Tag open=editing name=edited />
         <Detail />
     }
@@ -617,7 +626,7 @@ fn DetailBody(
         service.with(|s| {
             let lines = [
                 ("Address", s.url.as_deref().map(short_address)),
-                ("Network", s.via_tailscale.then(|| "Tailscale".to_string())),
+                ("Network", s.network.clone()),
                 ("Version", s.version.clone()),
             ];
             let lines =

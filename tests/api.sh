@@ -268,11 +268,11 @@ responde 'Editar una que no existe' '404 not_found'
 seccion 'Servicios'
 admin POST /services '{"host_id":"orion","name":"Radio","url":"https://radio.example.com/panel",
 	"description":"Notas","icon":"shopping-bag","version":"1.0","repository":"ejemplo/radio",
-	"docs_url":"https://docs.example.com/radio","tags":["notas"],"via_tailscale":true,"favorite":true}'
+	"docs_url":"https://docs.example.com/radio","tags":["notas"],"network":"WireGuard","favorite":true}'
 responde Alta 201
 campo 'Datos guardados' \
-	'[.host_id,.id,.url,.description,.icon,.version,.repository,.docs_url,.tags,.via_tailscale,.favorite]' \
-	'["orion","radio","https://radio.example.com/panel","Notas","shopping-bag","1.0","ejemplo/radio","https://docs.example.com/radio",["notas"],true,true]'
+	'[.host_id,.id,.url,.description,.icon,.version,.repository,.docs_url,.tags,.network,.favorite]' \
+	'["orion","radio","https://radio.example.com/panel","Notas","shopping-bag","1.0","ejemplo/radio","https://docs.example.com/radio",["notas"],"WireGuard",true]'
 campo 'Valores iniciales' '[.source,.status,.last_seen,.alias,.archived,.maintenance,.sort_order]' \
 	'["manual","unknown",null,null,false,false,0]'
 admin POST /services '{"host_id":"orion","id":"radio","name":"Otro"}'
@@ -420,6 +420,16 @@ admin GET /services/lira/web
 es 'Las etiquetas puestas en la web mandan' '["mia"]' "$(jq -c .tags "$tmp/cuerpo")"
 es 'Conserva lo omitido y las preferencias' 'Web 2|http://100.64.0.9/|null|Mi web|true|true|api' \
 	"$(jq -r '"\(.name)|\(.url)|\(.version)|\(.alias)|\(.favorite)|\(.archived)|\(.source)"' "$tmp/cuerpo")"
+maquina register '{"id":"web","via_tailscale":true}'
+admin GET /services/lira/web
+es 'Se entiende «via_tailscale», lo que había antes' Tailscale "$(jq -r .network "$tmp/cuerpo")"
+admin PATCH /services/lira/web '{"network":"WireGuard"}'
+maquina register '{"id":"web","via_tailscale":true}'
+admin GET /services/lira/web
+es 'Sin quitar la red elegida en la web' WireGuard "$(jq -r .network "$tmp/cuerpo")"
+maquina register '{"id":"web","network":null}'
+admin GET /services/lira/web
+es 'Una red se puede quitar' null "$(jq -r .network "$tmp/cuerpo")"
 maquina heartbeat '{"id":"web","status":"offline","version":"2"}'
 es 'Aviso de caída' offline "$(jq -r .status "$tmp/cuerpo")"
 maquina heartbeat '{"id":"web","status":"stale"}'

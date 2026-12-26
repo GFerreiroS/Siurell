@@ -1,11 +1,11 @@
-//! Comprueba si ESTE navegador llega a cada servicio, y si este dispositivo está en la red Tailscale.
+//! Comprueba si ESTE navegador llega a cada servicio. Cómo se llegue (una VPN, la red de casa) no es cosa suya.
 //!
 //! Solo se sabe si la petición se completa, no qué respondió. Falla igual con el servicio apagado, con un
 //! certificado que el navegador no acepta y con la cabecera `Cross-Origin-Resource-Policy: same-origin`.
 //! El certificado propio es lo normal en casa: se reconoce porque un servidor https suele contestar también
 //! (con un error) a una petición http en el mismo puerto. Basta con eso: solo interesa si contesta.
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     net::Ipv4Addr,
     time::Duration,
 };
@@ -13,7 +13,7 @@ use std::{
 use futures::future::{Either, select};
 use gloo_timers::future::sleep;
 use leptos::{ev, prelude::*, task::spawn_local};
-use siurell_shared::{Overview, Service, is_tailnet_host};
+use siurell_shared::{Overview, Service};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     AbortController, ReferrerPolicy, Request, RequestCache, RequestCredentials, RequestInit, RequestMode,
@@ -22,9 +22,6 @@ use web_sys::{
 
 use crate::store::{Store, use_store};
 
-/// El cliente de Tailscale responde aquí en el propio dispositivo. Solo `/ok` sirve desde otra página: el
-/// resto lleva `Cross-Origin-Resource-Policy`. En el móvil puede no responder aunque esté conectado.
-const TAILSCALE_CLIENT: &str = "http://100.100.100.100/ok";
 const TIMEOUT: Duration = Duration::from_secs(5);
 const RETRY_DELAY: Duration = Duration::from_secs(2);
 const PERIOD_MS: f64 = 60_000.0;
@@ -44,19 +41,9 @@ pub enum Reach {
     Unverifiable,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tailnet {
-    #[default]
-    Unknown,
-    Connected,
-    /// No se llega. No se puede saber si falta instalar Tailscale, está apagado o no hay permiso.
-    Unreachable,
-}
-
 /// Se copia sin coste: solo contiene señales.
 #[derive(Clone, Copy)]
 pub struct Reachability {
-    pub tailnet: RwSignal<Tailnet>,
     /// Hay comprobaciones en marcha.
     pub busy: RwSignal<bool>,
     store: Store,
@@ -76,7 +63,6 @@ impl Reachability {
     /// Crea el estado y arranca las comprobaciones periódicas de `store.overview`.
     pub fn start() -> Self {
         let reach = Self {
-            tailnet: RwSignal::new(Tailnet::Unknown),
             busy: RwSignal::new(false),
             store: use_store(),
             results: StoredValue::default(),
@@ -90,17 +76,6 @@ impl Reachability {
             reach.results.update_value(|results| results.retain(|url, _| urls.contains(url)));
             reach
                 .enqueue(urls.into_iter().filter(|url| reach.result(url).get_untracked() == Reach::Checking));
-        });
-
-        let opened_by_tailnet = is_tailnet_host(&location().hostname().unwrap_or_default());
-        Effect::new(move || {
-            let urls = reach.store.overview.with(|o| o.as_ref().map(tailnet_urls).unwrap_or_default());
-            let results: Vec<_> = urls.iter().map(|url| reach.result(url).get()).collect();
-            if let Some(tailnet) = judge_tailnet(opened_by_tailnet, &results)
-                && reach.tailnet.get_untracked() != tailnet
-            {
-                reach.tailnet.set(tailnet);
-            }
         });
 
         // Date y no performance.now(), que en algunos sistemas se para mientras el equipo está suspendido.
@@ -133,7 +108,7 @@ impl Reachability {
 
     /// Reactivo. Una frase que explica el resultado y qué hacer.
     pub fn explain(self, service: &Service) -> String {
-        explain(service, self.of(service), self.tailnet.get())
+        explain(service, self.of(service))
     }
 
     /// Comprueba ahora todos los servicios.
@@ -277,8 +252,8 @@ impl Drop for AbortOnDrop {
 /// ¿Bloquea el navegador esta petición por ser http desde una página https? El propio equipo es la excepción.
 ///
 /// Aparte de esto, Chrome (desde la 142) y Firefox piden permiso cuando una página pública llama a la red
-/// local, donde Chrome incluye 100.64.0.0/10. A este dashboard se entra por USB, wifi o Tailscale, que ya son
-/// red local, y Chrome no pide nada entre direcciones locales. Si se publicara en Internet, denegar ese
+/// local, donde Chrome incluye 100.64.0.0/10. Al dashboard se suele entrar por la red de casa o una VPN, que
+/// ya son red local, y Chrome no pide nada entre direcciones locales. Si se publicara en Internet, denegar ese
 /// permiso se vería como «no responde».
 fn is_blocked(page_https: bool, url_https: bool, url_host: &str) -> bool {
     page_https && !url_https && !is_loopback(url_host)
@@ -291,41 +266,26 @@ fn is_loopback(host: &str) -> bool {
         || host.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// Servicios que se comprueban por Tailscale.
-fn tailnet_services(overview: &Overview) -> impl Iterator<Item = &Service> {
-    overview.services.iter().filter(|s| s.via_tailscale && !s.archived && s.url.is_some())
-}
-
-/// Lo que indica si se llega a Tailscale. Vacío si ningún servicio lo usa.
-fn tailnet_urls(overview: &Overview) -> Vec<String> {
-    let mut urls: Vec<_> = tailnet_services(overview).filter_map(|s| s.url.clone()).collect();
-    if !urls.is_empty() {
-        urls.insert(0, TAILSCALE_CLIENT.into());
+/// Redes en las que no contesta nada, con cuántos servicios tienen. Con uno solo no se sabe si es la red.
+fn silent_networks<'a>(services: impl Iterator<Item = (&'a str, Reach)>) -> Vec<(String, usize)> {
+    let mut networks: BTreeMap<&str, (bool, usize)> = BTreeMap::new();
+    for (network, reach) in services {
+        let (alive, lost) = networks.entry(network).or_default();
+        *alive |= matches!(reach, Reach::Reachable | Reach::Checking);
+        *lost += usize::from(reach == Reach::Unreachable);
     }
-    urls
+    let silent = networks.into_iter().filter(|(_, (alive, lost))| !alive && *lost > 1);
+    silent.map(|(name, (_, lost))| (name.to_string(), lost)).collect()
 }
 
 fn urls_to_check(overview: &Overview) -> Vec<String> {
-    let mut urls = tailnet_urls(overview);
+    let mut urls = Vec::new();
     for url in overview.services.iter().filter(|s| !s.archived).filter_map(|s| s.url.as_ref()) {
         if !urls.contains(url) {
             urls.push(url.clone());
         }
     }
     urls
-}
-
-/// `None` si aún falta algún resultado para decidir.
-fn judge_tailnet(opened_by_tailnet: bool, results: &[Reach]) -> Option<Tailnet> {
-    if opened_by_tailnet || results.contains(&Reach::Reachable) {
-        Some(Tailnet::Connected)
-    } else if results.contains(&Reach::Checking) {
-        None
-    } else if results.contains(&Reach::Unreachable) {
-        Some(Tailnet::Unreachable)
-    } else {
-        Some(Tailnet::Unknown)
-    }
 }
 
 const UNSURE_HTTPS: &str =
@@ -348,31 +308,23 @@ pub fn probe_text(url: &str, reach: Reach) -> &'static str {
     }
 }
 
-fn explain(service: &Service, reach: Reach, tailnet: Tailnet) -> String {
+fn explain(service: &Service, reach: Reach) -> String {
     let text = match reach {
         _ if service.archived => "Not checked because it's archived.",
         Reach::NoUrl => "It has no address to open.",
         Reach::Checking => "Checking whether this device can reach it…",
         Reach::Reachable => "This device can reach the service.",
-        Reach::Unreachable | Reach::Unverifiable
-            if service.via_tailscale && tailnet == Tailnet::Unreachable =>
-        {
-            "This device can't reach your Tailscale network. Open the Tailscale app and connect it."
-        }
         Reach::Unverifiable if service.url.as_deref().is_some_and(is_https) => UNSURE_HTTPS,
         Reach::Unverifiable => BLOCKED,
         Reach::Unreachable => {
-            let connected = service.via_tailscale && tailnet == Tailnet::Connected;
-            let what = if connected {
-                "Tailscale is connected, but the service isn't responding."
-            } else {
-                "The service isn't responding to this device."
-            };
             let https = service.url.as_deref().is_some_and(is_https);
             // Un http puede redirigir a https. El navegador no dice si ha fallado por eso.
             let certificate = if https { "use" } else { "redirect to an https address with" };
+            let network = service.network.as_deref().map_or(String::new(), |network| {
+                format!(" It goes through {network}: check that this device is connected to it.")
+            });
             return format!(
-                "{what} It may be off, {certificate} a certificate the browser doesn't accept, or not allow this check. Open it to find out."
+                "The service isn't responding to this device.{network} It may be off, {certificate} a certificate the browser doesn't accept, or not allow this check. Open it to find out."
             );
         }
     };
@@ -383,14 +335,17 @@ pub fn use_reach() -> Reachability {
     expect_context()
 }
 
-/// Aviso «No llegas a la red Tailscale» con el enlace para abrirlo o instalarlo.
+/// Aviso de que no contesta nada de una red. Casi siempre es que este dispositivo no está conectado a ella.
 #[component]
-pub fn TailnetNotice() -> impl IntoView {
+pub fn NetworkNotice() -> impl IntoView {
     let store = use_store();
     let reach = use_reach();
-    let affected =
-        Memo::new(move |_| store.overview.with(|o| o.as_ref().map_or(0, |o| tailnet_services(o).count())));
-    let visible = Memo::new(move |_| reach.tailnet.get() == Tailnet::Unreachable && affected.get() > 0);
+    let silent = Memo::new(move |_| {
+        store.overview.with(|o| {
+            let services = o.iter().flat_map(|o| &o.services).filter(|s| !s.archived && s.url.is_some());
+            silent_networks(services.filter_map(|s| Some((s.network.as_deref()?, reach.of(s)))))
+        })
+    });
     let asked = RwSignal::new(false);
     let check_again = move |_| {
         asked.set(true);
@@ -407,26 +362,17 @@ pub fn TailnetNotice() -> impl IntoView {
 
     view! {
         <div role="status">
-            <Show when=move || visible.get()>
-                <section class="reach-notice" aria-labelledby="reach-titulo">
-                    <h2 id="reach-titulo">"This device can't reach your Tailscale network"</h2>
-                    <p>
-                        {move || match affected.get() {
-                            1 => "1 service depends on it. ".to_string(),
-                            n => format!("{n} services depend on it. "),
-                        }}
-                        "Open the Tailscale app and connect it, or install it if this device doesn't have it. If it's already connected, the services may be off."
-                    </p>
+            <For each=move || silent.get() key=Clone::clone let:((name, lost))>
+                <section class="reach-notice">
+                    <h2>{format!("Nothing on {name} is responding")}</h2>
+                    <p>{format!("Check that this device is connected to {name}. If it is, its {lost} services may be off.")}</p>
                     <div class="reach-actions">
                         <button class="quiet" on:click=check_again>
                             {move || if asked.get() { "Checking…" } else { "Check again" }}
                         </button>
-                        <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">
-                            "Install Tailscale (opens in another tab)"
-                        </a>
                     </div>
                 </section>
-            </Show>
+            </For>
         </div>
     }
 }
@@ -435,8 +381,8 @@ pub fn TailnetNotice() -> impl IntoView {
 mod tests {
     use super::*;
 
-    fn service(url: &str, via_tailscale: bool, archived: bool) -> Service {
-        Service { url: Some(url.into()), via_tailscale, archived, ..Service::default() }
+    fn service(url: &str, archived: bool) -> Service {
+        Service { url: Some(url.into()), archived, ..Service::default() }
     }
 
     #[test]
@@ -453,27 +399,29 @@ mod tests {
     fn urls_sin_repetir_ni_archivados() {
         let mut overview = Overview {
             services: vec![
-                service("http://a/", false, false),
-                service("http://a/", false, false),
-                service("http://b/", true, true),
+                service("http://a/", false),
+                service("http://a/", false),
+                service("http://b/", true),
                 Service::default(),
             ],
             ..Overview::default()
         };
         assert_eq!(urls_to_check(&overview), ["http://a/"]);
-        overview.services.push(service("http://c/", true, false));
-        assert_eq!(urls_to_check(&overview), [TAILSCALE_CLIENT, "http://c/", "http://a/"]);
+        overview.services.push(service("http://c/", false));
+        assert_eq!(urls_to_check(&overview), ["http://a/", "http://c/"]);
     }
 
     #[test]
-    fn tailnet() {
+    fn una_red_no_contesta() {
         use Reach::*;
-        assert_eq!(judge_tailnet(true, &[Unreachable]), Some(Tailnet::Connected));
-        assert_eq!(judge_tailnet(false, &[Unreachable, Reachable, Checking]), Some(Tailnet::Connected));
-        assert_eq!(judge_tailnet(false, &[Unreachable, Checking]), None);
-        assert_eq!(judge_tailnet(false, &[Unverifiable, Unreachable]), Some(Tailnet::Unreachable));
-        assert_eq!(judge_tailnet(false, &[Unverifiable]), Some(Tailnet::Unknown));
-        assert_eq!(judge_tailnet(false, &[]), Some(Tailnet::Unknown));
+        let silent = |list: &[(&'static str, Reach)]| silent_networks(list.iter().copied());
+        let both = [("Casa", Unreachable), ("WireGuard", Unreachable), ("WireGuard", Unreachable)];
+        assert_eq!(silent(&both), [("WireGuard".to_string(), 2)]);
+        for other in [Reachable, Checking] {
+            assert_eq!(silent(&[both[1], both[2], ("WireGuard", other)]), []);
+        }
+        assert_eq!(silent(&[both[1], both[2], ("WireGuard", Unverifiable)]).len(), 1);
+        assert_eq!(silent(&[]), []);
     }
 
     #[test]
@@ -494,13 +442,11 @@ mod tests {
     }
 
     #[test]
-    fn distingue_red_y_servicio() {
-        let nas = service("http://100.64.0.1/", true, false);
-        assert!(
-            explain(&nas, Reach::Unreachable, Tailnet::Unreachable).contains("can't reach your Tailscale")
-        );
-        assert!(
-            explain(&nas, Reach::Unreachable, Tailnet::Connected).contains("the service isn't responding")
-        );
+    fn dice_por_que_red_va() {
+        let mut nas = service("http://10.8.0.2/", false);
+        assert!(!explain(&nas, Reach::Unreachable).contains("connected"));
+        nas.network = Some("WireGuard".into());
+        assert!(explain(&nas, Reach::Unreachable).contains("It goes through WireGuard"));
+        assert!(!explain(&nas, Reach::Reachable).contains("WireGuard"));
     }
 }

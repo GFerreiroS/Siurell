@@ -143,6 +143,8 @@ fn network(status: &SystemStatus) -> String {
             name if name.starts_with("eth") || name.starts_with("en") => "Ethernet",
             name if name.starts_with("usb") => "USB",
             "tailscale0" => "Tailscale",
+            name if name.starts_with("wg") => "WireGuard",
+            name if name.starts_with("zt") => "ZeroTier",
             other => other,
         })
         .collect();

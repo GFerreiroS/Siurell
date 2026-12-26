@@ -43,7 +43,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         "/api/v1/register",
         "Register or update a service",
         "Requires id and, the first time, name. Also accepts description, version, repository, docs_url and tags. It can be repeated: it returns 201 when creating and 200 when updating. Leaving a field out keeps it and null clears it. info holds whatever the service wants to tell about itself, same as in the heartbeat.",
-        r#"{"id":"jellyfin","name":"Jellyfin","url":"http://100.64.0.2:8096/","icon":"film","via_tailscale":true,"ttl_seconds":180}"#,
+        r#"{"id":"jellyfin","name":"Jellyfin","url":"http://100.64.0.2:8096/","icon":"film","network":"Tailscale","ttl_seconds":180}"#,
     ),
     endpoint(
         Machine,

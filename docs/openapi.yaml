@@ -1804,7 +1804,7 @@ components:
         - repository
         - docs_url
         - tags
-        - via_tailscale
+        - network
         - source
         - status
         - last_seen
@@ -1832,9 +1832,7 @@ components:
         repository: { $ref: '#/components/schemas/Repository' }
         docs_url: { $ref: '#/components/schemas/Url' }
         tags: { $ref: '#/components/schemas/Tags' }
-        via_tailscale:
-          type: boolean
-          description: It can only be reached from the Tailscale network.
+        network: { $ref: '#/components/schemas/Network' }
         image:
           type: [string, 'null']
           description: Version of its image, which wins over `icon`. `null` if it has none.
@@ -1872,6 +1870,10 @@ components:
           maxItems: 6
           description: Values its card shows. `null` shows the first ones.
           items: { $ref: '#/components/schemas/CardField' }
+    Network:
+      type: [string, 'null']
+      maxLength: 40
+      description: Name of the network it is reached through, such as `Tailscale` or `WireGuard`. It is only a label.
     Ttl:
       type: [integer, 'null']
       minimum: 30
@@ -1893,7 +1895,11 @@ components:
         repository: { $ref: '#/components/schemas/Repository' }
         docs_url: { $ref: '#/components/schemas/Url' }
         tags: { $ref: '#/components/schemas/Tags' }
-        via_tailscale: { type: boolean }
+        network: { $ref: '#/components/schemas/Network' }
+        via_tailscale:
+          type: boolean
+          deprecated: true
+          description: Use `network`. `true` is the same as `Tailscale`, unless it already has a network.
         ttl_seconds: { $ref: '#/components/schemas/Ttl' }
         info: { $ref: '#/components/schemas/Info' }
     Info:
@@ -1994,13 +2000,13 @@ components:
         repository: { $ref: '#/components/schemas/Repository' }
         docs_url: { $ref: '#/components/schemas/Url' }
         tags: { $ref: '#/components/schemas/Tags' }
-        via_tailscale: { type: boolean, default: false }
+        network: { $ref: '#/components/schemas/Network' }
         favorite: { type: boolean, default: false }
     ServicePatch:
       type: object
       additionalProperties: false
       description: |
-        `null` clears `url`, `description`, `icon`, `version`, `repository`, `docs_url` and `alias`. In the
+        `null` clears `url`, `description`, `icon`, `version`, `repository`, `docs_url`, `network` and `alias`. In the
         other fields it is the same as leaving them out.
       properties:
         host_id:
@@ -2014,7 +2020,7 @@ components:
         repository: { $ref: '#/components/schemas/Repository' }
         docs_url: { $ref: '#/components/schemas/Url' }
         tags: { $ref: '#/components/schemas/Tags' }
-        via_tailscale: { type: boolean }
+        network: { $ref: '#/components/schemas/Network' }
         alias: { $ref: '#/components/schemas/Alias' }
         favorite: { type: boolean }
         archived: { type: boolean }

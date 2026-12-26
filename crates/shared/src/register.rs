@@ -26,6 +26,9 @@ pub struct Register {
     #[serde(deserialize_with = "clearable")]
     pub docs_url: Option<Option<String>>,
     pub tags: Option<Vec<String>>,
+    #[serde(deserialize_with = "clearable")]
+    pub network: Option<Option<String>>,
+    /// Lo que había antes de `network`. Se sigue aceptando de quien ya lo envía.
     pub via_tailscale: Option<bool>,
     #[serde(deserialize_with = "clearable")]
     pub ttl_seconds: Option<Option<u32>>,

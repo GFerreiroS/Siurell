@@ -77,6 +77,15 @@ In the three cases, if the proxy is another container: `SIURELL_TRUSTED_PROXIES:
 If Siurell is on `https` and a service is on `http`, the browser doesn't let it check that service. It opens the same,
 but it is shown as “Can't check”, unless its machine reports it.
 
+## Over a VPN
+
+Siurell works the same over Tailscale, WireGuard or any other: it only needs the machines to reach each other, and that
+is up to you. When you add a service you can say which one it goes through. It is a label: it filters the list and
+reminds you what to connect when nothing on it responds.
+
+To answer only on the VPN, without Docker, add its interface to the address:
+`SIURELL_LISTEN=10.8.0.1:8080%wg0`. It can start before the VPN does: it waits for it, and comes back if it restarts.
+
 ## Docker access
 
 Siurell only asks Docker for the list of containers and which ports they open. But whoever can talk to that

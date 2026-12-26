@@ -7,8 +7,8 @@ use axum::{
     routing::{delete, get, post},
 };
 use siurell_shared::{
-    Heartbeat, Info, MAX_NAME, MAX_TTL, MIN_TTL, Register, Registered, Service, ServicePatch, Status, Token,
-    TokenCreate, is_valid_slug,
+    Heartbeat, Info, MAX_NAME, MAX_TTL, MIN_TTL, Register, Registered, Service, ServicePatch, Status,
+    TAILSCALE, Token, TokenCreate, is_valid_slug,
 };
 use sqlx::{AssertSqlSafe, Row, SqliteConnection, sqlite::SqliteRow};
 
@@ -68,7 +68,7 @@ async fn register(
         repository: new.repository,
         docs_url: new.docs_url,
         tags: new.tags,
-        via_tailscale: new.via_tailscale,
+        network: new.network,
         ..ServicePatch::default()
     };
 
@@ -94,6 +94,14 @@ async fn register(
         .await?;
     if own_tags {
         patch.tags = None;
+    }
+    if patch.network.is_none() {
+        patch.network = match (new.via_tailscale, service.network.as_deref()) {
+            // Si la persona ha elegido otra red en la web, se queda la suya.
+            (Some(true), None) => Some(Some(TAILSCALE.into())),
+            (Some(false), Some(TAILSCALE)) => Some(None),
+            _ => None,
+        };
     }
     services::describe(&mut service, &mut patch)?;
     if service != current {

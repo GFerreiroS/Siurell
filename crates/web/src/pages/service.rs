@@ -12,9 +12,9 @@ use leptos_router::{
     hooks::{use_navigate, use_params_map, use_query_map},
 };
 use siurell_shared::{
-    Host, HostCreate, Looked, Lookup, MAX_NAME, MAX_TAG, MAX_TAGS, MAX_TEXT, MAX_URL, Overview, Service,
-    ServiceCreate, ServicePatch, Source, is_tailnet_host, is_valid_slug, parse_repository, slugify,
-    split_tags,
+    Host, HostCreate, Looked, Lookup, MAX_NAME, MAX_NETWORK, MAX_TAG, MAX_TAGS, MAX_TEXT, MAX_URL, NETBIRD,
+    NETWORKS, Overview, Service, ServiceCreate, ServicePatch, Source, TAILSCALE, is_tailnet_host,
+    is_valid_slug, parse_repository, slugify, split_tags,
 };
 use wasm_bindgen::JsCast;
 
@@ -126,7 +126,7 @@ fn ServiceForm(start: Service, is_new: bool) -> impl IntoView {
     // Lo último que propuso el formulario: mientras siga igual, la persona no lo ha tocado.
     let proposed_name = StoredValue::new(String::new());
     let proposed_host = StoredValue::new(String::new());
-    let proposed_tailscale = StoredValue::new(false);
+    let proposed_network = StoredValue::new(String::new());
     let review_url = move || {
         let url = complete_url(&f.url.get_untracked());
         if url != f.url.get_untracked() {
@@ -151,10 +151,12 @@ fn ServiceForm(start: Service, is_new: bool) -> impl IntoView {
             proposed_host.set_value(id.clone());
             f.host.set(id);
         }
-        let tailnet = is_tailnet_host(host);
-        if tailnet || proposed_tailscale.get_value() {
-            proposed_tailscale.set_value(tailnet);
-            f.via_tailscale.set(tailnet);
+        if f.network.get_untracked() == proposed_network.get_value() {
+            let network = store.overview.with_untracked(|o| {
+                propose_network(o.as_ref().map_or(&[][..], |o| &o.services), host).unwrap_or_default()
+            });
+            proposed_network.set_value(network.clone());
+            f.network.set(network);
         }
         if is_new {
             // Lo que diga su página, si es de las que se conocen o tiene título.
@@ -313,14 +315,14 @@ fn ServiceForm(start: Service, is_new: bool) -> impl IntoView {
                     <TextField label="Machine name" value=f.host_name required=true
                         error=error_of(errors, Field::HostName) />
                     <TextField label="Machine address (optional)" value=f.host_address
-                        hint="An IP, its Tailscale name or a note like “at home”."
+                        hint="An IP, its name or a note like “at home”."
                         error=error_of(errors, Field::HostAddress) />
                 </fieldset>
             </Show>
             <TextField label="Tags (optional)" value=f.tags hint="To filter services. Separated by commas: web, backups."
                 error=error_of(errors, Field::Tags) />
             <TagPicks value=f.tags />
-            <Check label="Accessed through Tailscale" value=f.via_tailscale />
+            <NetworkField value=f.network error=error_of(errors, Field::Network) />
 
             {(!is_new).then(|| view! {
                 <fieldset>
@@ -405,6 +407,48 @@ fn TagPicks(value: RwSignal<String>) -> impl IntoView {
     view! { <div class="home-tags" role="group" aria-label="Tags you already use">{picks.collect_view()}</div> }
 }
 
+/// Por qué red se llega. Siurell no hace nada con ella: solo lo dice donde hace falta.
+#[component]
+fn NetworkField(value: RwSignal<String>, error: Signal<Option<String>>) -> impl IntoView {
+    const OTHER: &str = "+";
+    let store = use_store();
+    let mut names: Vec<_> = NETWORKS.map(String::from).into();
+    let used = store.overview.with_untracked(|o| {
+        o.iter().flat_map(|o| &o.services).filter_map(|s| s.network.clone()).collect::<Vec<_>>()
+    });
+    for name in used.into_iter().chain([value.get_untracked()]) {
+        if !name.is_empty() && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let other = RwSignal::new(false);
+    let id = unique_id("red");
+    let options = names.into_iter().map(|name| {
+        let this = name.clone();
+        view! {
+            <option value=name.clone() prop:selected=move || !other.get() && value.with(|v| *v == this)>{name.clone()}</option>
+        }
+    });
+    view! {
+        <div class="field">
+            <label for=id.clone()>"Reached through"</label>
+            <select id=id on:change:target=move |ev| {
+                let chosen = ev.target().value();
+                other.set(chosen == OTHER);
+                value.set(if chosen == OTHER { String::new() } else { chosen });
+            }>
+                <option value="" prop:selected=move || !other.get() && value.with(String::is_empty)>"No VPN"</option>
+                {options.collect_view()}
+                <option value=OTHER prop:selected=move || other.get()>"Another…"</option>
+            </select>
+            <p class="note">"Only a label, to know what to connect when it doesn't respond."</p>
+        </div>
+        <Show when=move || other.get()>
+            <TextField label="Name of the network" value autofocus=true error />
+        </Show>
+    }
+}
+
 #[component]
 fn Check(label: &'static str, value: RwSignal<bool>) -> impl IntoView {
     view! { <label class="check"><input type="checkbox" bind:checked=value />{label}</label> }
@@ -458,7 +502,7 @@ struct Fields {
     host: RwSignal<String>,
     host_name: RwSignal<String>,
     host_address: RwSignal<String>,
-    via_tailscale: RwSignal<bool>,
+    network: RwSignal<String>,
     alias: RwSignal<String>,
     section: RwSignal<String>,
     favorite: RwSignal<bool>,
@@ -483,7 +527,7 @@ impl Fields {
             host: RwSignal::new(s.host_id.clone()),
             host_name: RwSignal::new(String::new()),
             host_address: RwSignal::new(String::new()),
-            via_tailscale: RwSignal::new(s.via_tailscale),
+            network: optional(&s.network),
             alias: optional(&s.alias),
             section: optional(&s.section),
             favorite: RwSignal::new(s.favorite),
@@ -516,7 +560,7 @@ impl Fields {
             repository: text(self.repository).map(|r| parse_repository(&r).unwrap_or(r)),
             docs_url: text(self.docs_url).map(|url| complete_url(&url)),
             tags: split_tags(&self.tags.get()),
-            via_tailscale: self.via_tailscale.get(),
+            network: text(self.network),
             alias: text(self.alias),
             section: text(self.section),
             favorite: self.favorite.get(),
@@ -548,6 +592,7 @@ enum Field {
     Host,
     HostName,
     HostAddress,
+    Network,
     Alias,
     Description,
     Tags,
@@ -632,6 +677,9 @@ fn find_errors(
         );
     }
 
+    if too_long(&s.network, MAX_NETWORK) {
+        add(Field::Network, &format!("The network accepts up to {MAX_NETWORK} characters."));
+    }
     if too_long(&s.alias, MAX_NAME) {
         add(Field::Alias, &format!("The alias accepts up to {MAX_NAME} characters."));
     }
@@ -665,7 +713,7 @@ fn to_create(s: Service) -> ServiceCreate {
         repository: s.repository,
         docs_url: s.docs_url,
         tags: s.tags,
-        via_tailscale: s.via_tailscale,
+        network: s.network,
         favorite: s.favorite,
     }
 }
@@ -685,7 +733,7 @@ fn diff(old: &Service, new: Service) -> ServicePatch {
         repository: changed(&old.repository, new.repository),
         docs_url: changed(&old.docs_url, new.docs_url),
         tags: changed(&old.tags, new.tags),
-        via_tailscale: changed(&old.via_tailscale, new.via_tailscale),
+        network: changed(&old.network, new.network),
         alias: changed(&old.alias, new.alias),
         favorite: changed(&old.favorite, new.favorite),
         archived: changed(&old.archived, new.archived),
@@ -805,6 +853,25 @@ fn propose_name(hosts: &[Host], host: &str) -> Option<String> {
     name_from_host(host).filter(|name| !is_host(&slugify(name)))
 }
 
+/// Red de una dirección nueva: la de otro servicio de la misma máquina, o la que se reconoce. NetBird reparte
+/// las mismas IP que Tailscale: se distinguen por lo que ya se use.
+fn propose_network(services: &[Service], host: &str) -> Option<String> {
+    let same_host =
+        |s: &&Service| s.url.as_deref().is_some_and(|url| split_url(url).host.eq_ignore_ascii_case(host));
+    if let Some(service) = services.iter().find(same_host) {
+        return service.network.clone();
+    }
+    let uses = |name: &str| services.iter().any(|s| s.network.as_deref() == Some(name));
+    let netbird = host.ends_with(".netbird.cloud")
+        || host.ends_with(".netbird.selfhosted")
+        || is_ip(host) && uses(NETBIRD) && !uses(TAILSCALE);
+    match host {
+        _ if netbird && (!is_ip(host) || is_tailnet_host(host)) => Some(NETBIRD.into()),
+        _ if is_tailnet_host(host) => Some(TAILSCALE.into()),
+        _ => None,
+    }
+}
+
 /// Máquina cuya dirección o nombre coincide. En Tailscale el nombre es la primera parte del host.
 fn find_host(hosts: &[Host], host: &str) -> Option<String> {
     let short = if is_ip(host) || !is_tailnet_host(host) { host } else { host.split('.').next()? };
@@ -912,6 +979,31 @@ mod tests {
             ("100.111.0.6", None),
         ] {
             assert_eq!(find_host(&hosts(), url_host).as_deref(), id, "{url_host}");
+        }
+    }
+
+    #[test]
+    fn propone_red() {
+        let on = |url: &str, network: Option<&str>| Service {
+            url: Some(url.into()),
+            network: network.map(Into::into),
+            ..Service::default()
+        };
+        let none: &[Service] = &[];
+        let own = &[on("http://10.8.0.2:80/", Some("WireGuard")), on("http://100.64.0.7/", None)][..];
+        let netbird = &[on("http://a.netbird.cloud/", Some("NetBird"))][..];
+        for (services, host, network) in [
+            (none, "100.64.0.2", Some("Tailscale")),
+            (none, "nas.tail1.ts.net", Some("Tailscale")),
+            (none, "nas.netbird.cloud", Some("NetBird")),
+            (none, "10.8.0.2", None),
+            (own, "10.8.0.2", Some("WireGuard")),
+            (own, "100.64.0.7", None),
+            (netbird, "100.64.0.2", Some("NetBird")),
+            (netbird, "192.168.1.2", None),
+            (netbird, "nas.tail1.ts.net", Some("Tailscale")),
+        ] {
+            assert_eq!(propose_network(services, host).as_deref(), network, "{host}");
         }
     }
 

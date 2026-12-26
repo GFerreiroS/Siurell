@@ -26,7 +26,7 @@ pub enum Source {
 pub struct Host {
     pub id: String,
     pub name: String,
-    /// Texto libre: IP, nombre de Tailscale, «en casa»…
+    /// Texto libre: IP, nombre en la VPN, «en casa»…
     pub address: Option<String>,
     pub tags: Vec<String>,
     /// Incluye los archivados.
@@ -54,7 +54,9 @@ pub struct Service {
     pub repository: Option<String>,
     pub docs_url: Option<String>,
     pub tags: Vec<String>,
-    pub via_tailscale: bool,
+    /// Red por la que se llega: «Tailscale», «WireGuard»… Es solo una etiqueta.
+    #[serde(default)]
+    pub network: Option<String>,
     pub source: Source,
     pub status: Status,
     pub last_seen: Option<String>,
@@ -139,7 +141,7 @@ pub struct ServiceCreate {
     pub repository: Option<String>,
     pub docs_url: Option<String>,
     pub tags: Vec<String>,
-    pub via_tailscale: bool,
+    pub network: Option<String>,
     pub favorite: bool,
 }
 
@@ -189,8 +191,8 @@ pub struct ServicePatch {
     pub docs_url: Clearable<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub via_tailscale: Option<bool>,
+    #[serde(deserialize_with = "clearable", skip_serializing_if = "Option::is_none")]
+    pub network: Clearable<String>,
     #[serde(deserialize_with = "clearable", skip_serializing_if = "Option::is_none")]
     pub alias: Clearable<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

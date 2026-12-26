@@ -251,7 +251,7 @@ pub fn HostForm(
         <form class="hosts-form" node_ref=form novalidate on:submit=submit>
             <TextField label="Name" value=name required=true autofocus=true placeholder="Home server"
                 error=visible(name_error) />
-            <TextField label="Address (optional)" value=address placeholder="100.64.0.10"
+            <TextField label="Address (optional)" value=address placeholder="192.168.1.10"
                 hint="Its name or IP on your network: it goes in the links to the services found on it."
                 error=visible(address_error) />
             <TextField label="Tags (optional)" value=tags placeholder="home, production"

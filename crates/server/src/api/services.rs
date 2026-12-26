@@ -7,7 +7,7 @@ use axum::{
 };
 use serde_json::json;
 use siurell_shared::{
-    Layout, MAX_NAME, MAX_SECTION, MAX_SLUG, MAX_TEXT, Service, ServiceCreate, ServicePatch,
+    Layout, MAX_NAME, MAX_NETWORK, MAX_SECTION, MAX_SLUG, MAX_TEXT, Service, ServiceCreate, ServicePatch,
 };
 use sqlx::{AssertSqlSafe, Row, SqliteConnection, sqlite::SqliteRow};
 
@@ -91,7 +91,7 @@ async fn create(
     let mut tx = state.db.begin().await?;
     sqlx::query(
         "INSERT INTO services (host_id, id, name, url, description, icon, version, repository, docs_url,
-            tags, via_tailscale)
+            tags, network)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&host)
@@ -104,7 +104,7 @@ async fn create(
     .bind(validate::repository(new.repository)?)
     .bind(validate::http_url("documentation", new.docs_url)?)
     .bind(json!(validate::tags(new.tags)?).to_string())
-    .bind(new.via_tailscale)
+    .bind(validate::optional("network", new.network, MAX_NETWORK)?)
     .execute(&mut *tx)
     .await
     .map_err(|err| write_error(err, &host, &id))?;
@@ -227,7 +227,9 @@ pub fn describe(service: &mut Service, patch: &mut ServicePatch) -> ApiResult<()
     if let Some(tags) = patch.tags.take() {
         service.tags = validate::tags(tags)?;
     }
-    service.via_tailscale = patch.via_tailscale.unwrap_or(service.via_tailscale);
+    if let Some(network) = patch.network.take() {
+        service.network = validate::optional("network", network, MAX_NETWORK)?;
+    }
     Ok(())
 }
 
@@ -256,7 +258,7 @@ async fn opened(_: Admin, key: Key, State(state): State<AppState>) -> ApiResult<
 pub async fn save_service(conn: &mut SqliteConnection, key: &Key, service: &Service) -> ApiResult<()> {
     sqlx::query(
         "UPDATE services SET host_id = ?, name = ?, url = ?, description = ?, icon = ?, version = ?,
-            repository = ?, docs_url = ?, tags = ?, via_tailscale = ?,
+            repository = ?, docs_url = ?, tags = ?, network = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
          WHERE host_id = ? AND id = ?",
     )
@@ -269,7 +271,7 @@ pub async fn save_service(conn: &mut SqliteConnection, key: &Key, service: &Serv
     .bind(&service.repository)
     .bind(&service.docs_url)
     .bind(json!(service.tags).to_string())
-    .bind(service.via_tailscale)
+    .bind(&service.network)
     .bind(&key.host)
     .bind(&key.id)
     .execute(conn)
@@ -344,7 +346,7 @@ fn from_row(row: SqliteRow) -> Result<Service, sqlx::Error> {
         repository: row.try_get("repository")?,
         docs_url: row.try_get("docs_url")?,
         tags: serde_json::from_str(row.try_get("tags")?).map_err(invalid)?,
-        via_tailscale: row.try_get("via_tailscale")?,
+        network: row.try_get("network")?,
         source: serde_json::from_value(row.try_get::<&str, _>("source")?.into()).map_err(invalid)?,
         status: serde_json::from_value(row.try_get::<&str, _>("current_status")?.into()).map_err(invalid)?,
         last_seen: row.try_get("last_seen")?,
@@ -466,7 +468,7 @@ mod tests {
             "host_id": "vega", "id": "nas", "name": "NAS", "url": "http://nas.example.com:5000/",
             "description": "Copias", "icon": "hard-drive", "version": "7.2", "repository": "acme/nas",
             "docs_url": "https://docs.example.com/nas", "tags": ["copias", "disco"],
-            "via_tailscale": true, "favorite": true,
+            "network": "WireGuard", "favorite": true,
         });
         let (status, body) = app.call("POST", "/api/v1/services", Some(full.clone())).await;
         assert_eq!(status, StatusCode::CREATED, "{body}");
@@ -573,7 +575,7 @@ mod tests {
         let changes = json!({
             "name": "Grafana 2", "url": "https://g.example.com/", "description": "Otra", "icon": "chart",
             "version": "12", "repository": "grafana/grafana", "docs_url": "https://docs.example.com/",
-            "tags": ["panel"], "via_tailscale": true, "alias": "G", "favorite": true, "archived": true,
+            "tags": ["panel"], "network": "WireGuard", "alias": "G", "favorite": true, "archived": true,
             "maintenance": true, "off_home": true, "sort_order": 7, "section": "Casa",
             "card": [{ "name": "Cola", "below": false, "warn": 75.0, "bad": null }],
         });

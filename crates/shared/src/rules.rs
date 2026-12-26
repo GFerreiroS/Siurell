@@ -6,6 +6,7 @@ pub const MAX_TEXT: usize = 500;
 pub const MAX_URL: usize = 2048;
 pub const MAX_TAGS: usize = 20;
 pub const MAX_TAG: usize = 40;
+pub const MAX_NETWORK: usize = 40;
 pub const MIN_PASSWORD: usize = 10;
 pub const MAX_PASSWORD: usize = 256;
 
@@ -88,6 +89,11 @@ pub fn parse_repository(text: &str) -> Option<String> {
         && !matches!(name, "." | "..");
     (valid_owner && valid_name).then(|| format!("{owner}/{name}"))
 }
+
+pub const TAILSCALE: &str = "Tailscale";
+pub const NETBIRD: &str = "NetBird";
+/// Las redes que se ofrecen. Vale cualquier otro nombre: es solo una etiqueta.
+pub const NETWORKS: [&str; 5] = [TAILSCALE, "WireGuard", NETBIRD, "ZeroTier", "OpenVPN"];
 
 /// ¿El nombre o IP pertenece a Tailscale? (`*.ts.net`, 100.64.0.0/10, fd7a:115c:a1e0::/48)
 pub fn is_tailnet_host(host: &str) -> bool {
