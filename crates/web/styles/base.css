@@ -152,6 +152,7 @@ button.bare.danger { color: var(--warn); }
 
 /* Control segmentado */
 .choice { --n: 2; position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; padding: 2px; border-radius: 0.6rem; background: var(--fill); }
+.choice:has(> :only-child) { --n: 1; }
 .choice:has(> :nth-child(3)) { --n: 3; }
 .choice:has(> :nth-child(4)) { --n: 4; }
 .choice:has(> :nth-child(5)) { --n: 5; }

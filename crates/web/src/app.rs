@@ -300,7 +300,10 @@ fn Side(page: NodeRef<html::Div>) -> impl IntoView {
             "/system" => !store.demo(),
             _ => true,
         });
-        let links = tabs.map(|(name, path)| {
+        let tabs: Vec<_> = tabs.collect();
+        // Con una sola no hay nada que elegir.
+        let several = tabs.len() > 1;
+        let links = tabs.into_iter().map(|(name, path)| {
             // Lo que hay dentro de una pestaña también es suyo: `/hosts/orion`.
             let here = move || {
                 tab.get().filter(|(tab, _)| tab == path).map(|(_, exact)| if exact { "page" } else { "true" })
@@ -308,7 +311,7 @@ fn Side(page: NodeRef<html::Div>) -> impl IntoView {
             let name = move || if *path == "/system" { store.own_name() } else { (*name).into() };
             view! { <a href=*path aria-current=here>{name}</a> }
         });
-        let links = (!section.tabs.is_empty()).then(|| {
+        let links = several.then(|| {
             view! { <nav class="choice side-tabs" aria-label="Section">{links.collect_view()}</nav> }
         });
         Some(view! { <p class="side-title">{section.name}</p>{links} })
