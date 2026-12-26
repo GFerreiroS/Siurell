@@ -17,6 +17,7 @@ mod logos;
 mod memory;
 mod monitor;
 mod net;
+mod ssh;
 mod system;
 mod today;
 mod validate;

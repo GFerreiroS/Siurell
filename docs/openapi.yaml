@@ -780,6 +780,119 @@ paths:
         '422': { $ref: '#/components/responses/Validation' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /ssh/hello:
+    post:
+      tags: [Services]
+      operationId: sshHello
+      summary: See who answers over SSH
+      description: |
+        No password is sent. Compare the fingerprint before going on.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SshAccess' } } }
+      responses:
+        '200':
+          description: Who it is and how it lets you in.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SshHello' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Siurell is already connecting to a machine (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: The machine can't be reached, doesn't let you in or something failed on it (`ssh_failed`). The message says what.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /ssh/look:
+    post:
+      tags: [Services]
+      operationId: sshLook
+      summary: See what a machine runs, over SSH
+      description: |
+        It installs nothing: it runs `/look.sh` and `/agent.sh --services --show`. What you sign in with is only
+        used for this request: it isn't saved or logged.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SshAsk' } } }
+      responses:
+        '200':
+          description: What there is.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SshLook' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Siurell is already connecting to a machine (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: The machine can't be reached, doesn't let you in or something failed on it (`ssh_failed`). The message says what.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /ssh/install:
+    post:
+      tags: [Services]
+      operationId: sshInstall
+      summary: Connect a machine over SSH
+      description: |
+        Runs `/install.sh` with a new key and adds the chosen services. If it fails, nothing stays in the dashboard.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SshInstall' } } }
+      responses:
+        '200':
+          description: Connected.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SshDone' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Siurell is already connecting to a machine (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: The machine can't be reached, doesn't let you in or something failed on it (`ssh_failed`). The message says what.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /ssh/remove:
+    post:
+      tags: [Services]
+      operationId: sshRemove
+      summary: Take the script off a machine over SSH
+      description: |
+        Runs `/install.sh --remove`. The machine and its services stay in the dashboard.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SshRemove' } } }
+      responses:
+        '200':
+          description: Removed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SshRemoved' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Siurell is already connecting to a machine (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: The machine can't be reached, doesn't let you in or something failed on it (`ssh_failed`). The message says what.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
   /forgotten:
     get:
       tags: [Services]
@@ -2003,6 +2116,80 @@ components:
         ignored:
           type: boolean
           description: The person deleted this service, so nothing was saved. Only present when `true`.
+    SshAccess:
+      type: object
+      additionalProperties: false
+      required: [address, user]
+      description: How to get in. It goes in every request because Siurell doesn't remember it.
+      properties:
+        address: { type: string, description: Name or IP. }
+        port: { type: [integer, 'null'], default: 22 }
+        user: { type: string }
+        fingerprint: { type: string, description: 'The accepted one, as `SHA256:…`. Required except in `/ssh/hello`.' }
+        password: { type: string, format: password }
+        key: { type: string, format: password, description: Private key as text. }
+        passphrase: { type: string, format: password, description: Of the key. }
+        sudo: { type: string, format: password, description: 'For `sudo`, if it is not the same.' }
+    SshHello:
+      type: object
+      required: [fingerprint, kind, open, password, key]
+      properties:
+        fingerprint: { type: string }
+        kind: { type: string, example: ssh-ed25519 }
+        open: { type: boolean, description: 'It lets you in without a password, like Tailscale SSH.' }
+        password: { type: boolean }
+        key: { type: boolean }
+    SshAsk:
+      type: object
+      additionalProperties: false
+      required: [access, dashboard]
+      properties:
+        access: { $ref: '#/components/schemas/SshAccess' }
+        dashboard: { type: string, description: Address of Siurell as that machine sees it. }
+        host_id: { type: [string, 'null'], description: 'The machine of the dashboard, if it is already there.' }
+    SshLook:
+      type: object
+      required: [name, system, root, systemd, docker, installed, reaches, missing, host_id, services]
+      properties:
+        name: { type: string }
+        system: { type: string, example: Ubuntu 24.04 LTS }
+        root: { type: string, enum: ['yes', password, 'no'] }
+        systemd: { type: boolean }
+        docker: { type: boolean }
+        installed: { type: boolean, description: It already has the script. }
+        reaches: { type: boolean, description: It can reach the dashboard. }
+        missing: { type: array, items: { type: string }, description: Programs the script needs and it doesn't have. }
+        host_id: { type: [string, 'null'] }
+        services: { type: array, items: { $ref: '#/components/schemas/Proposal' } }
+    SshInstall:
+      type: object
+      additionalProperties: false
+      required: [access, dashboard]
+      properties:
+        access: { $ref: '#/components/schemas/SshAccess' }
+        dashboard: { type: string }
+        host_id: { type: [string, 'null'] }
+        name: { type: string, description: 'For a new machine.' }
+        add: { type: array, items: { type: string }, description: 'Services to add, by their `key`.' }
+    SshDone:
+      type: object
+      required: [host_id, added, log]
+      properties:
+        host_id: { $ref: '#/components/schemas/Slug' }
+        added: { type: integer }
+        log: { type: string, description: What the installer said. }
+    SshRemove:
+      type: object
+      additionalProperties: false
+      required: [access]
+      properties:
+        access: { $ref: '#/components/schemas/SshAccess' }
+        host_id: { type: [string, 'null'], description: 'Its machine in the dashboard: its charts are deleted and its status is no longer expected.' }
+    SshRemoved:
+      type: object
+      required: [log]
+      properties:
+        log: { type: string }
     Forgotten:
       type: object
       required: [host_id, id, name, deleted_at, last_seen]
@@ -2086,7 +2273,7 @@ components:
           description: Which of the machines runs the dashboard.
         appliance:
           type: boolean
-          description: It runs inside an image whose contents are known: `SIURELL_COMPONENTS`.
+          description: 'It runs inside an image whose contents are known: `SIURELL_COMPONENTS`.'
         problems:
           type: array
           description: What is wrong right now.

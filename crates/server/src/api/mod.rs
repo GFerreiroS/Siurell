@@ -13,6 +13,7 @@ pub mod preferences;
 pub mod register;
 pub mod repositories;
 pub mod services;
+pub mod ssh;
 pub mod system;
 pub mod today;
 pub mod uptime;
@@ -45,6 +46,7 @@ pub fn routes() -> Router<AppState> {
         .merge(register::routes())
         .merge(repositories::routes())
         .merge(services::routes())
+        .merge(ssh::routes())
         .merge(system::routes())
         .merge(today::routes())
         .merge(uptime::routes())

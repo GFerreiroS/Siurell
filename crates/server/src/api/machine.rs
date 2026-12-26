@@ -74,6 +74,11 @@ pub async fn installer() -> impl IntoResponse {
     )
 }
 
+/// Lo que se pregunta por SSH antes de instalar. Público, para que se pueda leer.
+pub async fn looker() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], include_str!("../../../../agent/look.sh"))
+}
+
 /// La clave con la que `Memory` y la base conocen a una máquina.
 pub fn memory_key(host: &str) -> Key {
     Key { host: host.into(), id: String::new() }
@@ -329,6 +334,24 @@ pub async fn summarize(state: &AppState, hosts: &mut [Host]) -> ApiResult<()> {
             _ => Some(MachineSummary::default()),
         };
     }
+    Ok(())
+}
+
+/// Ya no lleva el script: que no se espere nada de ella ni se avise de que falta.
+pub async fn disconnect(state: &AppState, host: &str) -> ApiResult<()> {
+    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    sqlx::query("DELETE FROM machine_info WHERE host_id = ?").bind(host).execute(&mut *tx).await?;
+    sqlx::query(
+        "UPDATE services SET found = NULL, ttl_seconds = NULL, status = 'unknown'
+         WHERE host_id = ? AND found IS NOT NULL",
+    )
+    .bind(host)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    state.live.forget(host).await;
+    state.seen.forget(host).await;
+    state.memory.forget(&memory_key(host)).await;
     Ok(())
 }
 

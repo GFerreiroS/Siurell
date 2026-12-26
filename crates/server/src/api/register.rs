@@ -19,6 +19,7 @@ use super::{
 use crate::{
     app::AppState,
     auth::{Admin, Machine, random_token, sha256_hex},
+    db::Db,
     error::{ApiError, ApiJson, ApiResult},
     validate,
 };
@@ -219,19 +220,24 @@ async fn create_token(
     State(state): State<AppState>,
     ApiJson(new): ApiJson<TokenCreate>,
 ) -> ApiResult<(StatusCode, Json<Token>)> {
+    Ok((StatusCode::CREATED, Json(new_token(&state.db, &new.host_id).await?)))
+}
+
+/// Con el secreto, que no se vuelve a ver.
+pub async fn new_token(db: &Db, host: &str) -> ApiResult<Token> {
     let secret = format!("dash_{}", random_token()?);
     let sql = AssertSqlSafe("INSERT INTO tokens (host_id, token_hash) VALUES (?, ?) RETURNING *");
     let token = sqlx::query(sql)
-        .bind(&new.host_id)
+        .bind(host)
         .bind(sha256_hex(&secret))
         .try_map(token_from_row)
-        .fetch_one(&state.db)
+        .fetch_one(db)
         .await
         .map_err(|err| match err.as_database_error() {
             Some(e) if e.is_foreign_key_violation() => ApiError::validation("That machine doesn't exist."),
             _ => err.into(),
         })?;
-    Ok((StatusCode::CREATED, Json(Token { secret: Some(secret), ..token })))
+    Ok(Token { secret: Some(secret), ..token })
 }
 
 async fn revoke_token(

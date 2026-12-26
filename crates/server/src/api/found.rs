@@ -193,30 +193,62 @@ async fn proposals(state: &AppState, headers: &HeaderMap) -> ApiResult<Vec<(Prop
             if links.contains(&link) || own.iter().any(|service| same(service, found)) {
                 continue;
             }
-            let app = app_of_image(&found.about);
-            let labels = &found.labels;
-            let some = |text: &String| Some(text.clone()).filter(|text| !text.is_empty());
-            let door = found.scheme.as_ref().zip(found.port).zip(address.as_ref());
-            let door = door.map(|((scheme, port), address)| format!("{scheme}://{address}:{port}/"));
-            let proposal = Proposal {
-                ignored: ignored.contains(&link),
-                host_id: link.0,
-                key: link.1,
-                kind: found.kind,
-                name: found.name.clone(),
-                about: found.about.clone(),
-                title: some(&labels.name)
-                    .or_else(|| app.map(|app| app.name.into()))
-                    .unwrap_or_else(|| pretty(&found.name)),
-                icon: some(&labels.icon).or_else(|| app.map(|app| app.icon.into())),
-                url: some(&labels.href).or(door),
-            };
-            list.push((proposal, found.clone()));
+            let ignored = ignored.contains(&link);
+            list.push((propose(link.0, found, address.as_deref(), ignored), found.clone()));
         }
     }
     // Lo que tiene página es lo que más interesa.
     list.sort_by_key(|(p, _)| (p.url.is_none(), p.host_id.clone(), p.name.to_lowercase()));
     Ok(list)
+}
+
+fn propose(host_id: String, found: &Found, address: Option<&str>, ignored: bool) -> Proposal {
+    let app = app_of_image(&found.about);
+    let labels = &found.labels;
+    let some = |text: &String| Some(text.clone()).filter(|text| !text.is_empty());
+    let door = found.scheme.as_ref().zip(found.port).zip(address);
+    let door = door.map(|((scheme, port), address)| format!("{scheme}://{address}:{port}/"));
+    Proposal {
+        ignored,
+        host_id,
+        key: key(found),
+        kind: found.kind,
+        name: found.name.clone(),
+        about: found.about.clone(),
+        title: some(&labels.name)
+            .or_else(|| app.map(|app| app.name.into()))
+            .unwrap_or_else(|| pretty(&found.name)),
+        icon: some(&labels.icon).or_else(|| app.map(|app| app.icon.into())),
+        url: some(&labels.href).or(door),
+    }
+}
+
+/// Lo que hay en una máquina que aún no envía nada, sin lo que ya está en el dashboard.
+pub async fn preview(
+    db: &Db,
+    host: Option<&str>,
+    address: &str,
+    found: Vec<Found>,
+) -> ApiResult<Vec<Proposal>> {
+    let mut services = services::list(db).await?;
+    services.retain(|service| Some(service.host_id.as_str()) == host);
+    let address = if address.contains(':') { format!("[{address}]") } else { address.into() };
+    let fresh = found.iter().take(MAX_FOUND).filter(|found| !services.iter().any(|s| same(s, found)));
+    let mut list: Vec<_> =
+        fresh.map(|found| propose(host.unwrap_or_default().into(), found, Some(&address), false)).collect();
+    list.sort_by_key(|p| (p.url.is_none(), p.name.to_lowercase()));
+    Ok(list)
+}
+
+impl Seen {
+    pub async fn forget(&self, host: &str) {
+        self.0.lock().await.remove(host);
+    }
+}
+
+/// ¿Ha dicho ya esta máquina qué tiene en marcha?
+pub async fn reported(state: &AppState, host: &str, since: i64) -> bool {
+    state.seen.0.lock().await.get(host).is_some_and(|report| report.at >= since)
 }
 
 /// Cómo se llega a la máquina: su dirección o, si no la tiene, la que usan sus otros servicios.
@@ -265,7 +297,11 @@ async fn add(
     State(state): State<AppState>,
     ApiJson(chosen): ApiJson<FoundAdd>,
 ) -> ApiResult<(StatusCode, Json<Service>)> {
-    let found = proposals(&state, &headers)
+    Ok((StatusCode::CREATED, Json(add_found(&state, &headers, chosen).await?)))
+}
+
+pub async fn add_found(state: &AppState, headers: &HeaderMap, chosen: FoundAdd) -> ApiResult<Service> {
+    let found = proposals(state, headers)
         .await?
         .into_iter()
         .find(|(p, _)| p.host_id == chosen.host_id && p.key == chosen.key)
@@ -302,8 +338,8 @@ async fn add(
     services::put_in_section(&state.db, &proposal.host_id, &id, &group).await?;
     let mut conn = state.db.acquire().await?;
     let service = services::find(&mut conn, &proposal.host_id, &id).await?;
-    logos::dress(&state, Key { host: proposal.host_id, id }, proposal.icon.into_iter().collect());
-    Ok((StatusCode::CREATED, Json(service)))
+    logos::dress(state, Key { host: proposal.host_id, id }, proposal.icon.into_iter().collect());
+    Ok(service)
 }
 
 /// «immich_server» → «Immich server».

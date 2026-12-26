@@ -33,6 +33,8 @@ pub struct AppState {
     pub today: Arc<today::Cache>,
     /// Un solo benchmark a la vez.
     pub bench: Arc<Semaphore>,
+    /// Una sola conexión SSH a la vez.
+    pub ssh: Arc<Semaphore>,
     /// Ocupado mientras se pregunta por las últimas versiones.
     pub versions: Arc<Semaphore>,
 }
@@ -48,6 +50,7 @@ impl AppState {
             sampler,
             today: Arc::default(),
             bench: Arc::new(Semaphore::new(1)),
+            ssh: Arc::new(Semaphore::new(1)),
             versions: Arc::new(Semaphore::new(1)),
         }
     }
@@ -63,6 +66,7 @@ pub fn router(state: AppState, web_dir: &Path) -> Router {
         .route("/openapi.yaml", get(api::register::openapi))
         .route("/agent.sh", get(api::machine::script))
         .route("/install.sh", get(api::machine::installer))
+        .route("/look.sh", get(api::machine::looker))
         .nest("/api/v1", api::routes())
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(state)

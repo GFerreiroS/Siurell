@@ -89,6 +89,11 @@ async fn create(
     State(state): State<AppState>,
     ApiJson(host): ApiJson<HostCreate>,
 ) -> ApiResult<impl IntoResponse> {
+    let host = add(&state.db, host).await?;
+    Ok((StatusCode::CREATED, [(header::LOCATION, format!("/api/v1/hosts/{}", host.id))], Json(host)))
+}
+
+pub async fn add(db: &Db, host: HostCreate) -> ApiResult<Host> {
     let name = validate::required("name", host.name, MAX_NAME)?;
     let id = validate::slug(host.id, &name)?;
     let address = validate::optional("address", host.address, MAX_TEXT)?;
@@ -99,7 +104,7 @@ async fn create(
         .bind(name)
         .bind(address)
         .bind(json!(tags).to_string())
-        .execute(&state.db)
+        .execute(db)
         .await
         .map_err(|err| {
             if db::is_unique_violation(&err) {
@@ -110,8 +115,7 @@ async fn create(
                 err.into()
             }
         })?;
-    let host = find(&state.db, &id).await?;
-    Ok((StatusCode::CREATED, [(header::LOCATION, format!("/api/v1/hosts/{id}"))], Json(host)))
+    find(db, &id).await
 }
 
 async fn update(
