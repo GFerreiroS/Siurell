@@ -1,0 +1,32 @@
+/* Imagen propia */
+.image-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-width: 0; margin-inline: 0; padding: 0; border: 0; }
+.image-picker legend { padding: 0; }
+.image-picker .service-icon { width: var(--touch); height: var(--touch); }
+.image-picker .note { flex-basis: 100%; margin: 0; }
+.image-picker label.button { position: relative; display: inline-flex; margin: 0; font-size: 1rem; overflow: hidden; }
+.image-picker label input[type="file"] { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+.image-picker label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Selector de icono */
+.icon-picker { min-width: 0; margin-inline: 0; padding: 0; border: 0; }
+.icon-picker legend { padding: 0; }
+.icon-picker > .note { margin: 0 0 0.5rem; }
+.icon-picker strong { color: var(--ink); }
+.icon-picker > [role="status"] { margin: 0.5rem 0 0; }
+.icon-picker-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 0.25rem;
+  max-height: 15.5rem; margin-top: 0.5rem; padding: 0.35rem; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: var(--radius); background: var(--fill);
+}
+.icon-picker-grid:not(:has(> :not([hidden]))) { display: none; }
+.icon-picker .icon-picker-option {
+  position: relative; display: grid; align-content: center; justify-items: center; gap: 0.35rem;
+  min-height: 4rem; margin: 0; padding: 0.35rem 0.15rem; border-radius: 0.6rem;
+  font-size: 0.75rem; font-weight: 400; line-height: 1.2; text-align: center;
+}
+.icon-picker .icon-picker-option[hidden] { display: none; }
+.icon-picker .icon-picker-option:hover { background: var(--fill); }
+.icon-picker .icon-picker-option:has(:checked) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.icon-picker .icon-picker-option:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 1px; }
+/* El control nativo cubre la casilla, invisible: recibe el toque y lo encuentra el lector de pantalla. */
+.icon-picker .icon-picker-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.icon-picker-letter { font-size: 1.05rem; font-weight: 600; line-height: 1.25rem; }

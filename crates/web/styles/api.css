@@ -1,0 +1,27 @@
+/* API */
+.api > p { max-width: 44rem; margin: 0.6rem 0 0; }
+.api h2 { margin: 2.25rem 0 0 0.25rem; }
+.api .api-about { margin: 0.3rem 0 0.9rem 0.25rem; color: var(--soft); }
+.api-list { margin: 0; padding: 0; list-style: none; border-radius: var(--group); background: var(--raised); overflow: hidden; }
+.api-list li + li { border-top: 0.5px solid var(--line); }
+.api summary { position: relative; display: grid; grid-template-columns: 4rem 20rem 1fr; align-items: center; gap: 0 1rem; min-height: 3rem; padding: 0.5rem 2.5rem 0.5rem 1.1rem; cursor: pointer; list-style: none; }
+.api summary::after { content: ""; position: absolute; right: 1.2rem; top: calc(50% - 0.25rem); width: 0.45rem; height: 0.45rem; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.35s var(--spring); }
+.api details[open] > summary::after { transform: rotate(45deg); }
+.api summary::-webkit-details-marker { display: none; }
+.api summary:hover { background: color-mix(in srgb, var(--fill) 45%, transparent); }
+.api summary code { overflow-wrap: anywhere; }
+.api-method { font-size: 0.8125rem; font-weight: 600; color: var(--accent); }
+.api-method.delete { color: var(--warn); }
+.api-summary { color: var(--soft); }
+.api-detail { padding: 0 1.1rem 1rem 6.1rem; }
+.api-detail p { max-width: 40rem; margin: 0 0 0.6rem; }
+.api pre { margin: 0 0 0.6rem; padding: 0.75rem 1rem; overflow-x: auto; border-radius: var(--radius); background: var(--fill); font-size: 0.875rem; }
+.api .api-prompt summary { display: flex; font-weight: 500; }
+.api .api-prompt .api-detail { padding-left: 1.1rem; }
+.api-copy { display: grid; justify-items: start; gap: 0.75rem; padding: 0.25rem 1.1rem 1.25rem; }
+.api-copy textarea { background: var(--fill); box-shadow: none; font: 0.875rem/1.55 var(--mono); resize: vertical; }
+@media (max-width: 45rem) {
+  .api summary { grid-template-columns: 3.75rem 1fr; }
+  .api-summary { grid-column: 2; }
+  .api-detail { padding-left: 1.1rem; }
+}

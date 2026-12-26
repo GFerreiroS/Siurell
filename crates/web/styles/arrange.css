@@ -1,0 +1,29 @@
+/* Ordenar la portada */
+.arrange { max-width: 44rem; margin: 0; }
+.arrange-bar { position: sticky; top: 4.5rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; padding: 0.4rem 0; background: var(--bg); }
+.arrange-bar span { flex: 1; }
+.arrange .group { overflow: visible; background: none; }
+.arrange > button { margin-top: 0.75rem; }
+.arrange li { position: relative; display: flex; align-items: center; gap: 0.75rem; background: var(--raised); }
+.arrange .dragging li { transition: transform 0.25s var(--spring); }
+.arrange .dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.arrange .dragging .held { z-index: 2; border-radius: var(--radius); box-shadow: 0 0.5rem 1.75rem #0004; transition: none; }
+.arrange-service { min-height: 3.4rem; padding: 0.35rem 0.4rem 0.35rem 1rem; border-top: 0.5px solid var(--line); }
+.arrange-service > span:not(.service-icon) { flex: 1; min-width: 0; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.arrange-service small { display: block; color: var(--soft); font-size: 0.8125rem; font-weight: 400; }
+.arrange-handle { color: var(--soft); touch-action: none; cursor: grab; }
+.arrange .arrange-section { gap: 0; padding: 1.1rem 0.4rem 0.35rem 0.5rem; background: var(--bg); }
+.arrange-section input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; margin-right: 0.4rem; background: transparent; box-shadow: none; font-weight: 600; }
+.arrange-section input:not([type="checkbox"], [type="radio"]):is(:hover, :focus, :placeholder-shown) { background: var(--fill); }
+.arrange-section button { color: var(--soft); }
+.arrange-section button:disabled { background: none; opacity: 0.35; }
+@media (max-width: 45rem) { .arrange-bar { top: 0; } .arrange-bar button { padding: 0 0.8rem; } }
+
+/* Qué enseña la tarjeta */
+.card-editor { margin-top: 0.8rem; padding: 0 1rem; border-radius: var(--radius); background: var(--fill); }
+.card-editor summary { min-height: var(--touch); line-height: var(--touch); font-weight: 500; cursor: pointer; }
+.card-editor .check { border-top: 0.5px solid var(--line); }
+.card-editor .actions { margin: 0.8rem 0 1rem; }
+.card-limits { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; padding-bottom: 0.8rem; }
+.card-limits label { color: var(--soft); font-size: 0.8125rem; }
+.card-limits :is(input, select):not([type="checkbox"]) { min-height: 2.5rem; margin-top: 0.25rem; }

@@ -1,0 +1,118 @@
+/* Juego: la imagen de fondo a pantalla completa y, encima, la interfaz de un MMO */
+@font-face { font-family: "Fira Sans Condensed"; font-weight: 400; font-display: swap; src: url("/app/fonts/fira-sans-condensed-400.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans Condensed"; font-weight: 600; font-display: swap; src: url("/app/fonts/fira-sans-condensed-600.woff2") format("woff2"); }
+:root[data-theme="game"][data-mode] {
+  color-scheme: dark;
+  --bg: #10141b; --raised: #1a2029; --ink: #fff; --soft: #c0c7d1; --line: #ffffff24; --fill: #ffffff17; --fill-strong: #ffffff30; --selected: #ffffff30;
+  --accent: #ffd34d; --on-accent: #1a1200; --live: #48c25a; --warn: #ff8d7d; --good-text: #7ee68a; --caution-text: #ffd34d; --caution: #e8b21f;
+  --frame: #0c1016d1; --edge: 0 0 0 1px #000, inset 0 0 0 1px #ffffff24; --shadow: 0 0 0 1px #000, 0 0.4rem 1.2rem #000a;
+  --cpu: #a87f12; --ram: #2c6fd1; --disk: #2b8c3e;
+  --radius: 3px; --group: 3px; --grip-radius: 3px; --veil: 0%; --art: url("/app/fuji.jpg");
+  --panel: #0c1016e6; --solid: #0f141bf5; --slot: #10151de8; --halo: 0 1px 2px #000c, 0 0 2px #000;
+}
+:root[data-theme="game"] {
+  &[data-wallpaper] { --art: var(--wallpaper); }
+  body, &[data-wallpaper] body { background: var(--art) center / cover fixed var(--bg); font-family: "Fira Sans Condensed", "Arial Narrow", sans-serif; font-size: 1.0625rem; }
+  & { scrollbar-gutter: auto; }
+  *, ::before, ::after { border-radius: 3px; }
+  .topbar { border-radius: 0; }
+  .check input, .check input::after, .home-state::before { border-radius: 99px; }
+  h1, h2, h3, strong, b { font-weight: 600; letter-spacing: 0; }
+  .card { background: var(--frame); box-shadow: var(--edge); }
+  dialog, .menu { background: var(--solid); box-shadow: var(--edge), 0 1rem 3rem #000c; }
+  .board-bar { background: var(--solid); }
+
+  /* Las demás páginas son una ventana del juego */
+  .page:not(:has(.start)) { padding: 1.2rem 1.3rem 1.4rem; background: var(--panel); box-shadow: var(--edge); }
+  .side:not([hidden]) { padding: 1rem 0.8rem; background: var(--panel); box-shadow: var(--edge); }
+  .side-title { color: var(--accent); font-size: 1.5rem; }
+
+  /* Sin marco: van sobre la imagen */
+  :is(.greeting, .start-status, .clock, .panel-services, .panel-agenda) { text-shadow: var(--halo); }
+  .greeting p, .start-status { color: var(--ink); }
+  .start-status { justify-content: center; }
+  .start-status > .start-problems { background: var(--frame); box-shadow: var(--edge); }
+  .clock { font-weight: 600; letter-spacing: 0; }
+
+  .web-search input:not([type="checkbox"], [type="radio"]) { min-height: 2.6rem; border-radius: 3px; background: var(--frame); box-shadow: var(--edge); }
+  .web-search button { top: 0.2rem; }
+
+  /* La barra de acciones */
+  .launcher { --icon: 72%; align-content: end; gap: 0.3rem; }
+  .launcher a { gap: 0.25rem; padding: 0; }
+  .launcher a:hover { background: none; }
+  .launcher a::before { content: ""; grid-area: 1 / 1; width: 100%; aspect-ratio: 1; border-radius: 4px; background: var(--slot); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #ffffff3d; }
+  .launcher a:is(:hover, :focus-visible)::before { box-shadow: 0 0 0 1px #000, inset 0 0 0 2px var(--accent); }
+  .launcher .service-icon { grid-area: 1 / 1; place-self: center; width: calc(72% * var(--icon-size, 1)); height: auto; aspect-ratio: 1; padding: 0; background: none; box-shadow: none; color: var(--accent); }
+  .launcher a:is(:hover, :active) .service-icon { transform: none; }
+  .launcher .service-icon .icon { width: 75%; height: 75%; }
+  .launcher .tile-name { justify-self: stretch; font-size: 0.8125rem; font-weight: 400; text-align: center; }
+  .launcher .tile-key { display: block; position: absolute; top: 0.1rem; right: 0.35rem; font-size: 0.875rem; font-weight: 600; }
+  .launcher .down .service-icon { filter: grayscale(1) brightness(0.5); }
+  .launcher .down .tile-state { z-index: 1; display: grid; grid-area: 1 / 1; place-self: center; color: var(--warn); font-size: 1.0625rem; font-weight: 600; }
+  .launcher .slot { width: 100%; height: 0; padding-bottom: 100%; border-radius: 4px; background: #10151d99; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #ffffff24; }
+  .launcher i { display: none; }
+  .launcher button { top: -0.5rem; left: -0.4rem; background: var(--solid); }
+
+  /* Las máquinas, como los compañeros del grupo */
+  .panel-machines .card { padding: 0; background: none; box-shadow: none; }
+  .machine-list ul { gap: 0.55rem; }
+  .machine-list li a, .machine-list li + li a { gap: 0.3rem; padding: 0; border: 0; text-shadow: var(--halo); }
+  .machine-list li a:hover { background: none; }
+  .machine-list li a:hover .gauge { box-shadow: 0 0 0 1px #000, inset 0 0 0 2px var(--accent); }
+  .machine-list .gauge { width: auto; height: 100%; max-height: 4.4rem; padding: 0.3rem; aspect-ratio: 1; border-radius: 3px; background: var(--frame); box-shadow: var(--edge); }
+  .machine-list li div { flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .machine-list h3 { font-size: 1rem; line-height: 1.15; }
+  .machine-list .usage { display: grid; gap: 2px; color: #fff; font-size: 0.75rem; line-height: 0.95rem; }
+  .machine-list .usage span { display: flex; justify-content: space-between; margin: 0; padding: 0 0.4rem; border-radius: 0; background: linear-gradient(var(--bar), var(--bar)) 0 / var(--value) 100% no-repeat var(--frame); box-shadow: 0 0 0 1px #000; }
+  .machine-list .usage b { color: inherit; }
+
+  /* El calendario, donde el mapa */
+  .day { border-radius: 2px; font-size: 1rem; }
+  .day b { height: auto; }
+  .day.today, .day.today:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+  .day.today b, .day.today.holiday b { background: none; color: inherit; }
+  .day.today i { background: currentColor; }
+
+  /* La agenda, como las misiones */
+  .panel-agenda .card { background: none; box-shadow: none; }
+  .day-card > header { padding: 0 0 0.3rem; border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+  .day-card > header h2, .coming h3 { color: var(--accent); }
+  .day-card > header :is(.button, .round) { background: var(--frame); color: var(--ink); }
+  .day-events { padding: 0; scrollbar-width: none; }
+  .day-events > p, .coming { color: var(--ink); }
+  .day-events li > button > :first-child, .day-events small { color: var(--ink); }
+
+  .weather, .weather.night, .weather.grey { background: var(--frame); }
+  .feed { font-size: 0.9375rem; }
+  .feed li { grid-template-columns: auto minmax(0, 1fr); padding: 0.1rem 0; }
+  .feed b { color: #8cc8ff; }
+  .feed .over b { color: var(--good-text); }
+  .feed .bad b { color: var(--warn); }
+}
+@media (min-width: 64rem) {
+  :root[data-theme="game"] {
+    main:has(.start) { max-width: none; padding: 1.1rem 1.25rem; }
+    .start { --row: max(1.3rem, (100dvh - 2.2rem) / 24); }
+  }
+}
+@media (min-width: 45.01rem) {
+  :root[data-theme="game"] {
+    main { padding-bottom: 6.5rem; }
+    main:has(> .side:not([hidden])) { gap: 0 0.8rem; }
+    .side { top: 1.5rem; }
+    /* El menú, abajo a la derecha: un botón cuadrado por página */
+    .topbar { position: fixed; inset: auto 1.25rem 1.1rem auto; gap: 0.2rem; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .topbar::before, .topbar > button::before { display: none; }
+    .topbar > :is(a, button) { position: relative; flex: none; flex-direction: column; justify-content: center; gap: 0.25rem; width: 3.5rem; min-height: 3.5rem; margin: 0; padding: 0; border-radius: 3px; background: var(--frame); box-shadow: var(--edge); color: var(--ink); font-size: 0.8125rem; font-weight: 400; text-shadow: var(--halo); }
+    .topbar > :is(a, button):hover { background: color-mix(in srgb, var(--solid) 88%, var(--ink)); }
+    .topbar > a[aria-current] { box-shadow: 0 0 0 1px #000, inset 0 0 0 1.5px var(--accent); }
+    body:not(:has(.start)) .topbar > :is(a, button) { background: var(--solid); }
+    .topbar .icon { width: 1.3rem; height: 1.3rem; }
+    .topbar .activity-count { position: absolute; top: -0.35rem; right: -0.2rem; border-radius: 3px; text-shadow: none; }
+    body:has(.board-edit) .topbar { right: 4.95rem; }
+    .board-edit.quiet { inset: auto 1.25rem 1.1rem auto; width: 3.5rem; height: 3.5rem; background: var(--frame); box-shadow: var(--edge); color: var(--ink); }
+    .toast-area { bottom: 6rem; }
+  }
+}
+@media (max-width: 63.99rem) { :root[data-theme="game"] .launcher .slot { display: none; } }

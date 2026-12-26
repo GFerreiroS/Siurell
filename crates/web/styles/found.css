@@ -1,0 +1,28 @@
+/* Lo que hay en marcha y no está */
+.found-notice { justify-content: start; width: 100%; margin-top: 0.8rem; padding: 0.6rem 1rem; border-radius: var(--group); background: color-mix(in srgb, var(--accent) 12%, var(--raised)); color: var(--ink); font-weight: 500; text-align: left; }
+.found-notice .icon { color: var(--accent); }
+.found-notice .icon:last-child { width: 1rem; height: 1rem; margin-left: auto; }
+.found-list { margin: 0.8rem 0; padding: 0; list-style: none; }
+.found-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0; border-top: 0.5px solid var(--line); }
+.found-list li > .icon { color: var(--soft); }
+.found-list div { flex: 1; min-width: 0; }
+.found-list strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.found-list span { display: block; color: var(--soft); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found-list button { min-height: 2.25rem; padding: 0 0.9rem; font-size: 0.9375rem; }
+.found-list .bare { color: var(--soft); }
+.response { margin: 1rem 0; padding: 0.9rem 1rem; border-radius: var(--radius); background: var(--fill); }
+.response > p { display: flex; justify-content: space-between; margin: 0 0 0.5rem; color: var(--soft); font-size: 0.875rem; }
+.response b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.found-list { overflow-wrap: anywhere; }
+
+/* Conectar una máquina */
+dialog p + :is(.choice, button) { margin-top: 0.9rem; }
+.command { position: relative; margin: 0.9rem 0 0.5rem; border-radius: var(--radius); background: var(--fill); }
+.command pre { margin: 0; padding: 0.9rem 5.5rem 0.9rem 1rem; font-size: 0.8125rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.command button { position: absolute; top: 0.45rem; right: 0.45rem; width: auto; min-height: 2.1rem; padding: 0 0.8rem; font-size: 0.875rem; }
+.connect-state { display: flex; align-items: center; gap: 0.55rem; margin-top: 1rem; color: var(--soft); }
+.connect-state::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.connect-state.on { color: var(--ink); }
+.connect-state.on::before { background: var(--live); box-shadow: none; }
+.service-form .service-many { margin: 0.4rem 0 1.4rem; color: var(--soft); }
+.service-form textarea { font: 0.9375rem/1.6 var(--mono); resize: vertical; }

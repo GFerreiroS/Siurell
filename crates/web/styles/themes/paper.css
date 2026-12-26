@@ -1,0 +1,118 @@
+/* Papel: negro sobre blanco, sin tarjetas ni grises. Pensado para una pantalla de tinta en la pared */
+@font-face { font-family: Literata; font-weight: 300 700; font-display: swap; src: url("/app/fonts/literata-300-700.woff2") format("woff2"); }
+:root[data-theme="paper"] {
+  --bg: light-dark(#dfe1df, #0d0e0d); --raised: light-dark(#dfe1df, #0d0e0d); --ink: light-dark(#0d0e0d, #dfe1df); --soft: light-dark(#2f322f, #b9bcb9);
+  --line: var(--ink); --fill: light-dark(#0d0e0d14, #dfe1df1f); --fill-strong: light-dark(#0d0e0d29, #dfe1df3d); --selected: var(--bg);
+  --accent: light-dark(#0d0e0d, #dfe1df); --on-accent: light-dark(#dfe1df, #0d0e0d); --live: var(--ink); --warn: var(--ink); --on-warn: var(--bg);
+  --good-text: var(--ink); --caution-text: var(--ink); --caution: var(--ink);
+  --cpu: var(--ink); --ram: var(--ink); --disk: var(--ink);
+  --radius: 0; --group: 0; --grip-radius: 0; --shadow: 0 0 0 2px var(--ink); --dots: radial-gradient(circle, var(--ink) 38%, transparent 44%) 0 0 / 0.28rem 0.28rem;
+  *, ::before, ::after { border-radius: 0 !important; }
+  body { font-family: Literata, Georgia, serif; font-size: 1.0625rem; font-variant-numeric: lining-nums; }
+  h1, h2, h3 { letter-spacing: 0; }
+  a:not(.button) { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+  :is(.topbar, .launcher, .side, .machine-list, .home-row, .start-status, .menu) a, .button { text-decoration: none; }
+  dialog, .menu, .hosts-item, .page .cards .group > li { border: 2px solid var(--ink); box-shadow: none; }
+  .group { border-block: 3px solid var(--ink); }
+  .cards .group { border: 0; }
+  .card { padding-inline: 0; border-top: 3px solid var(--ink); background: none; }
+  .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .service-icon { background: none; color: var(--ink); }
+  .service-icon.picture, .behind .service-icon.picture { background: light-dark(transparent, #dfe1df); box-shadow: none; }
+  .picture img { filter: grayscale(1) contrast(1.6); }
+
+  .greeting { justify-content: start; }
+  .greeting h1 { display: none; }
+  .greeting p { margin: 0; color: var(--ink); font-size: 2.25rem; font-weight: 400; line-height: 1.15; }
+  .clock { place-content: center start; font-weight: 300; letter-spacing: -0.05em; line-height: 0.8; }
+  .start-status, .start-status > .start-problems { color: var(--ink); font-size: 1.125rem; }
+  .start-status > .start-problems { background: var(--ink); color: var(--bg); }
+  .start-problems strong { color: inherit; }
+  .web-search input:not([type="checkbox"], [type="radio"]) { padding-left: 2.2rem; background: none; box-shadow: 0 2px var(--ink); }
+  .web-search > .icon { left: 0.2rem; }
+
+  .launcher { align-content: start; gap: 0 2.5rem; border-top: 3px solid var(--ink); }
+  .launcher a { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 0.8rem; min-height: calc(var(--row) * 2 - 1.2rem / var(--rows)); padding: 0; border-bottom: 1px solid var(--ink); }
+  .launcher a:hover { background: var(--fill); }
+  .launcher .service-icon { width: calc(1.6rem * var(--icon-size, 1)); height: calc(1.6rem * var(--icon-size, 1)); font-size: 1.125rem; font-weight: 700; }
+  .launcher a:is(:hover, :active) .service-icon { transform: none; }
+  .launcher .service-icon.picture { padding: 0; }
+  .launcher .service-icon .icon { width: 90%; height: 90%; }
+  .launcher .tile-name { font-size: 1.25rem; font-weight: 400; }
+  .launcher .tile-state { display: block; font-size: 1rem; }
+  .launcher .down a { margin-inline: -0.6rem; padding-inline: 0.6rem; border-color: var(--bg); background: var(--ink); color: var(--bg); }
+  .launcher .down .service-icon { color: var(--bg); }
+  .launcher .down .service-icon.picture { padding: 0.1rem; background: light-dark(#dfe1df, transparent); }
+  .launcher i { display: none; }
+  .launcher button { top: calc(50% - 0.75rem); left: auto; right: 3rem; }
+
+  /* El sol, de puntos */
+  .weather, .weather.night, .weather.grey { border: 0; background: none; color: var(--ink); }
+  .weather-now { position: relative; grid-template-columns: minmax(0, 1fr) auto; font-size: 1.125rem; }
+  .weather-now .weather-temp { grid-area: 1 / 1; font-size: 4.5rem; }
+  .weather-now > :last-child { grid-area: 2 / 1 / auto / span 2; text-align: left; }
+  .weather-now h2 { font-size: 1.25rem; }
+  .weather-now > .icon { grid-area: 1 / 2; width: 5rem; height: 5rem; stroke-width: 1; }
+  .weather:not(.night, .grey) .weather-now > .icon { width: 7rem; height: 7rem; background: radial-gradient(circle closest-side, var(--ink) 56%, transparent 57%), var(--dots); mask: radial-gradient(circle closest-side, #000 98%, transparent); }
+  .weather:not(.night, .grey) .weather-now > .icon > * { display: none; }
+  .weather ul { border-top: 1px solid var(--ink); }
+  .weather li { font-size: 0.9375rem; }
+
+  .machine-list { padding: 0.6rem 0 0; overflow: hidden !important; }
+  .machine-list ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); align-content: start; gap: 0.8rem 1.1rem; }
+  .machine-list .gauge-dial { display: none; }
+  .machine-list li a, .machine-list li + li a { padding: 0; border: 0; }
+  .machine-list li div { flex: 1; }
+  .machine-list h3 { font-size: 1.125rem; font-weight: 400; }
+  .machine-list .usage { display: grid; gap: 0.3rem; color: var(--ink); font-size: 0.8125rem; }
+  .machine-list .usage span { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); align-items: center; margin: 0; }
+  .machine-list .usage span::after { content: ""; height: 0.8rem; border: 2px solid var(--ink); background: linear-gradient(90deg, transparent var(--value), var(--bg) var(--value)), var(--dots); }
+  .machine-list .usage b { display: none; }
+
+  .calendar { padding-inline: 0; }
+  .weekdays abbr { color: var(--ink); }
+  .day { font-weight: 400; }
+  .day.holiday b { text-decoration: underline; text-decoration-thickness: 2px; }
+  .day-card > header, .day-events { padding-inline: 0; }
+  .day-card > header .round { background: none; color: var(--ink); }
+  .day-events li > button, .day-events li.holiday { grid-template-columns: 5.5rem minmax(0, 1fr) auto; padding: 0.35rem 0; border-bottom: 1px solid var(--ink); font-size: 1.125rem; }
+  .coming { margin-top: 0; color: var(--ink); }
+  .coming h3 { display: none; }
+  .coming li > button, .coming li.holiday { grid-template-columns: 6.5rem minmax(0, 1fr) auto; font-size: 1.125rem; }
+  .feed > :is(h2, p), .feed ul { margin-inline: 0; padding-inline: 0; }
+  .feed li { border-bottom: 1px solid var(--ink); font-size: 1.0625rem; }
+  .feed .bad b { text-decoration: underline; }
+  .note-card textarea { padding-inline: 0; }
+}
+@media (min-width: 45.01rem) {
+  :root[data-theme="paper"] {
+    .topbar { top: 0; gap: 1.6rem; width: auto; margin: 0; padding: 1rem 2.75rem 0.5rem; background: var(--bg); box-shadow: none; }
+    .topbar::before, .topbar > button::before { display: none; }
+    .topbar a { flex: none; min-height: 1.8rem; font-size: 1.0625rem; font-weight: 400; }
+    .topbar a:hover { background: none !important; }
+    .topbar a > .icon { display: none; }
+    .topbar a[aria-current] { box-shadow: 0 2px var(--ink); }
+    .topbar > button { min-height: 1.8rem; margin-left: auto; color: var(--ink); }
+  }
+}
+@media (min-width: 64rem) {
+  :root[data-theme="paper"] {
+    main:has(.start) { max-width: none; padding: 0.5rem 2.75rem 1.25rem; }
+    .start { --row: max(1.3rem, (100dvh - 5.3rem) / 24); --gap: 1rem; }
+    body:has(.board-edit) .topbar { margin-right: 5.25rem; padding-right: 0; }
+    .clock { font-size: min(115cqh, 200cqw / var(--chars)); }
+    .board-edit.quiet { top: 0.85rem; right: 2.4rem; }
+  }
+}
+@container (max-height: 15.5rem) { :root[data-theme="paper"] .weather .weather-days { display: none; } }
+@container (max-height: 17.5rem) { :root[data-theme="paper"] .weather ul:not(.weather-days) { display: none; } }
+@media (max-width: 63.99rem) {
+  :root[data-theme="paper"] {
+    .board > :is(.panel-greeting, .panel-clock) { grid-column: 1 / -1; }
+    .greeting p { font-size: 1.625rem; }
+    .clock { font-size: 7.5rem; }
+    .launcher { grid-template-columns: minmax(0, 1fr); }
+    .launcher a { min-height: 2.9rem; padding: 0; }
+    .launcher .down a { padding-inline: 0.6rem; }
+  }
+}

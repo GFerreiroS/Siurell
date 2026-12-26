@@ -1,0 +1,19 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --exclude siurell-web --all-targets -- -D warnings
+      - run: cargo clippy -p siurell-web --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build -p siurell-server && sh tests/api.sh

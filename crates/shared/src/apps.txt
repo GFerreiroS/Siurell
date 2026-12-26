@@ -1,0 +1,166 @@
+# image|name|icon in Dashboard Icons|port of its web page (- if it has none)|description
+2fauth|2FAuth|2fauth|8000|Two-factor codes
+actual-server|Actual Budget|actual-budget|5006|Budgets
+adguardhome|AdGuard Home|adguard-home|3000|Blocks ads for the whole network
+audiobookshelf|Audiobookshelf|audiobookshelf|80|Audiobooks and podcasts
+authelia|Authelia|authelia|9091|Single sign-on
+goauthentik/server|authentik|authentik|9000|Single sign-on
+bazarr|Bazarr|bazarr|6767|Subtitles
+beszel|Beszel|beszel|8090|Server monitoring
+bookstack|BookStack|bookstack|80|Wiki
+caddy|Caddy|caddy|-|Web server
+calibre-web|Calibre-Web|calibre-web|8083|Books
+calibre-web-automated|Calibre-Web Automated|calibre-web|8083|Books
+changedetection.io|changedetection.io|changedetection|5000|Tells you when a page changes
+cloudflared|Cloudflare Tunnel|cloudflared|-|Tunnel
+code-server|code-server|coder|8443|Visual Studio Code in the browser
+cockpit|Cockpit|cockpit|9090|Server management
+crowdsec|CrowdSec|crowdsec|-|Blocks attacks
+deluge|Deluge|deluge|8112|Torrents
+dockge|Dockge|dockge|5001|Docker Compose stacks
+docuseal|DocuSeal|docuseal|3000|Signing documents
+dozzle|Dozzle|dozzle|8080|Container logs
+drawio|draw.io|draw-io|8080|Diagrams
+duplicati|Duplicati|duplicati|8200|Backups
+emby|Emby|emby|8096|Movies and TV shows
+embyserver|Emby|emby|8096|Movies and TV shows
+esphome|ESPHome|esphome|6052|Smart home devices
+excalidraw|Excalidraw|excalidraw|80|Whiteboard
+filebrowser|File Browser|filebrowser|80|Files
+firefly-iii/core|Firefly III|firefly-iii|8080|Personal finances
+flaresolverr|FlareSolverr|flaresolverr|-|Used by the *arr apps
+forgejo|Forgejo|forgejo|3000|Git repositories
+freshrss|FreshRSS|freshrss|80|News feeds
+frigate|Frigate|frigate|5000|Security cameras
+ghost|Ghost|ghost|2368|Blog
+gitea|Gitea|gitea|3000|Git repositories
+gitlab-ce|GitLab|gitlab|80|Git repositories
+gluetun|Gluetun|gluetun|-|VPN for other containers
+gotify/server|Gotify|gotify|80|Notifications
+grafana|Grafana|grafana|3000|Charts
+grafana-oss|Grafana|grafana|3000|Charts
+grocy|Grocy|grocy|80|Groceries and chores
+guacamole|Guacamole|apache-guacamole|8080|Remote desktops
+healthchecks|Healthchecks|healthchecks|8000|Watches scheduled tasks
+heimdall|Heimdall|heimdall|80|Dashboard
+home-assistant|Home Assistant|home-assistant|8123|Smart home
+homarr|Homarr|homarr|7575|Dashboard
+gethomepage/homepage|Homepage|homepage|3000|Dashboard
+homebox|Homebox|homebox|7745|Home inventory
+homebridge|Homebridge|homebridge|8581|Smart home
+immich-server|Immich|immich|2283|Photos and videos
+influxdb|InfluxDB|influxdb|8086|Database
+invidious|Invidious|invidious|3000|YouTube without YouTube
+it-tools|IT Tools|it-tools|80|Handy tools for developers
+jackett|Jackett|jackett|9117|Torrent indexers
+jellyfin|Jellyfin|jellyfin|8096|Movies and TV shows
+jellyseerr|Jellyseerr|jellyseerr|5055|Requests for movies and shows
+jellystat|Jellystat|jellystat|3000|Jellyfin statistics
+joplin/server|Joplin Server|joplin|22300|Notes
+kavita|Kavita|kavita|5000|Comics and books
+keycloak|Keycloak|keycloak|8080|Single sign-on
+komga|Komga|komga|25600|Comics and books
+kopia|Kopia|kopia|51515|Backups
+lidarr|Lidarr|lidarr|8686|Music
+linkding|linkding|linkding|9090|Bookmarks
+linkwarden|Linkwarden|linkwarden|3000|Bookmarks
+lldap|LLDAP|lldap|17170|User accounts
+mailcow|mailcow|mailcow|-|Mail
+mattermost-team-edition|Mattermost|mattermost|8065|Team chat
+mealie|Mealie|mealie|9000|Recipes
+memos|Memos|memos|5230|Notes
+metube|MeTube|metube|8081|Downloads videos
+miniflux|Miniflux|miniflux|8080|News feeds
+minio|MinIO|minio|9001|Object storage
+mosquitto|Mosquitto|mqtt|-|MQTT broker
+n8n|n8n|n8n|5678|Automations
+navidrome|Navidrome|navidrome|4533|Music
+netbird|NetBird|netbird|-|Private network
+netdata|Netdata|netdata|19999|Server monitoring
+nextcloud|Nextcloud|nextcloud|80|Files, calendar and contacts
+nextcloud/all-in-one|Nextcloud AIO|nextcloud|8080|Files, calendar and contacts
+nginx-proxy-manager|Nginx Proxy Manager|nginx-proxy-manager|81|Reverse proxy
+nocodb|NocoDB|nocodb|8080|Databases as spreadsheets
+node-red|Node-RED|node-red|1880|Automations
+ntfy|ntfy|ntfy|80|Notifications
+nzbget|NZBGet|nzbget|6789|Usenet downloads
+octoprint|OctoPrint|octoprint|80|3D printer
+ollama|Ollama|ollama|-|Language models
+ombi|Ombi|ombi|3579|Requests for movies and shows
+omada-controller|Omada Controller|omada|8088|Network
+onlyoffice/documentserver|ONLYOFFICE|onlyoffice|80|Office documents
+open-webui|Open WebUI|open-webui|8080|Chat with language models
+opengist|Opengist|opengist|6157|Code snippets
+outline|Outline|outline|3000|Wiki
+overseerr|Overseerr|overseerr|5055|Requests for movies and shows
+owncloud/ocis|ownCloud|owncloud|9200|Files
+paperless-ngx|Paperless-ngx|paperless-ngx|8000|Scanned documents
+photoprism|PhotoPrism|photoprism|2342|Photos and videos
+pgadmin4|pgAdmin|pgadmin|80|PostgreSQL management
+phpmyadmin|phpMyAdmin|phpmyadmin|80|MySQL management
+pihole|Pi-hole|pi-hole|80|Blocks ads for the whole network
+planka|Planka|planka|1337|Task boards
+plex|Plex|plex|32400|Movies and TV shows
+pms-docker|Plex|plex|32400|Movies and TV shows
+pocket-id|Pocket ID|pocket-id|1411|Single sign-on
+portainer|Portainer|portainer|9443|Container management
+portainer-ce|Portainer|portainer|9443|Container management
+portainer-ee|Portainer|portainer|9443|Container management
+privatebin|PrivateBin|privatebin|8080|Shares encrypted text
+prometheus|Prometheus|prometheus|9090|Metrics
+prowlarr|Prowlarr|prowlarr|9696|Indexers
+proxmox|Proxmox VE|proxmox|8006|Virtual machines
+proxmox-backup|Proxmox Backup Server|proxmox|8007|Backups
+qbittorrent|qBittorrent|qbittorrent|8080|Torrents
+qbittorrent-nox|qBittorrent|qbittorrent|8080|Torrents
+radarr|Radarr|radarr|7878|Movies
+radicale|Radicale|radicale|5232|Calendar and contacts
+readarr|Readarr|readarr|8787|Books
+rocket.chat|Rocket.Chat|rocket-chat|3000|Team chat
+romm|RomM|romm|8080|Retro games
+sabnzbd|SABnzbd|sabnzbd|8080|Usenet downloads
+scrutiny|Scrutiny|scrutiny|8080|Disk health
+seafile-mc|Seafile|seafile|80|Files
+searxng|SearXNG|searxng|8080|Search engine
+semaphore|Semaphore UI|semaphore|3000|Runs Ansible
+sonarr|Sonarr|sonarr|8989|TV shows
+speedtest-tracker|Speedtest Tracker|speedtest-tracker|80|Internet speed
+stirling-pdf|Stirling PDF|stirling-pdf|8080|PDF tools
+s-pdf|Stirling PDF|stirling-pdf|8080|PDF tools
+syncthing|Syncthing|syncthing|8384|Syncs files
+synapse|Synapse|matrix-synapse|8008|Matrix chat
+tandoor|Tandoor|tandoor-recipes|8080|Recipes
+vabene1111/recipes|Tandoor|tandoor-recipes|8080|Recipes
+tautulli|Tautulli|tautulli|8181|Plex statistics
+tdarr|Tdarr|tdarr|8265|Converts videos
+traefik|Traefik|traefik|8080|Reverse proxy
+transmission|Transmission|transmission|9091|Torrents
+trilium|Trilium|trilium|8080|Notes
+truenas|TrueNAS|truenas|80|Network storage
+umami|Umami|umami|3000|Web statistics
+unifi-network-application|UniFi Network|unifi|8443|Network
+unifi-controller|UniFi Network|unifi|8443|Network
+unraid|Unraid|unraid|80|Network storage
+uptime-kuma|Uptime Kuma|uptime-kuma|3001|Checks that things are up
+vaultwarden|Vaultwarden|vaultwarden|80|Passwords
+vaultwarden/server|Vaultwarden|vaultwarden|80|Passwords
+vikunja|Vikunja|vikunja|3456|Tasks
+wallabag|wallabag|wallabag|80|Articles to read later
+wallos|Wallos|wallos|80|Subscriptions
+watchtower|Watchtower|watchtower|-|Updates containers
+webmin|Webmin|webmin|10000|Server management
+wg-easy|WireGuard Easy|wireguard|51821|VPN
+whoogle-search|Whoogle|whoogle|5000|Search engine
+wikijs|Wiki.js|wikijs|3000|Wiki
+requarks/wiki|Wiki.js|wikijs|3000|Wiki
+wordpress|WordPress|wordpress|80|Website
+your_spotify_client|Your Spotify|your-spotify|3000|Spotify statistics
+zabbix-web-nginx-pgsql|Zabbix|zabbix|8080|Server monitoring
+zigbee2mqtt|Zigbee2MQTT|zigbee2mqtt|8080|Smart home devices
+zipline|Zipline|zipline|3000|Shares files
+redis|Redis|redis|-|Database
+valkey|Valkey|valkey|-|Database
+postgres|PostgreSQL|postgresql|-|Database
+mariadb|MariaDB|mariadb|-|Database
+mysql|MySQL|mysql|-|Database
+mongo|MongoDB|mongodb|-|Database

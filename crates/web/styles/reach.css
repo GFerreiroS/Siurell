@@ -1,0 +1,6 @@
+/* Aviso de que no se llega a Tailscale */
+.reach-notice { margin: 1.5rem 0; padding: 1rem 1.2rem; border-radius: var(--group); background: color-mix(in srgb, var(--warn) 12%, var(--raised)); }
+.reach-notice h2 { font-size: 1.0625rem; }
+.reach-notice p { margin: 0.3rem 0 0; max-width: 42rem; color: var(--soft); }
+.reach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 0.75rem; }
+.reach-actions a { display: inline-flex; align-items: center; min-height: var(--touch); }

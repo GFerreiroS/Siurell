@@ -1,0 +1,8 @@
+/* Entrar */
+.login { max-width: 25rem; padding-top: 18vh; }
+.login > h1 { font-size: 1.75rem; text-align: center; }
+.login > p { margin: 0.75rem 0 0; color: var(--soft); text-align: center; text-wrap: balance; }
+.login .form-error { margin: 1rem 0 0; }
+.login button { width: 100%; min-height: 3.1rem; border-radius: 0.9rem; }
+.login-command { display: block; margin: 0.6rem 0; padding: 0.6rem 0.75rem; border-radius: var(--radius); background: var(--fill); overflow-wrap: anywhere; user-select: all; }
+.login-mark { display: block; width: 5rem; height: 5rem; margin: 0 auto 1.25rem; }

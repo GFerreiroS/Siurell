@@ -1,0 +1,49 @@
+/* Menú de un servicio: crece desde donde se ha pulsado */
+.menu {
+  position: fixed; z-index: 7; width: 15.5rem; max-height: calc(100dvh - 1rem); padding: 0.35rem; border-radius: 1rem;
+  background: var(--raised); box-shadow: 0 0 0 0.5px var(--line), 0 0.75rem 2.5rem #0000003d; overflow: hidden auto; overscroll-behavior: contain;
+  visibility: hidden; opacity: 0; transform: scale(0.85); transition: opacity 0.14s, transform 0.14s, visibility 0.14s;
+}
+.menu.open { visibility: visible; opacity: 1; transform: none; transition: opacity 0.12s, transform 0.3s var(--spring); }
+.menu:focus { outline: none; }
+.menu-panel { display: grid; }
+.menu-panel.inner { animation: menu-in 0.24s var(--ease); }
+@keyframes menu-in { from { opacity: 0; transform: translateX(1.5rem); } }
+.menu-title { margin: 0; padding: 0.35rem 0.65rem 0.45rem; color: var(--soft); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-title b { color: var(--ink); font-weight: 600; }
+.menu hr { width: calc(100% - 1.3rem); height: 0.5px; margin: 0.3rem auto; border: 0; background: var(--line); }
+.menu-panel > :is(a, button), .chooser-list > button {
+  display: flex; align-items: center; justify-content: start; gap: 0.65rem; width: 100%; min-height: 2.25rem; padding: 0 0.65rem; border-radius: 0.65rem;
+  background: none; color: var(--ink); font-size: 0.9375rem; font-weight: 400; text-align: left; transition: none;
+}
+.menu-panel > :is(a, button):is(:hover, :focus-visible), .chooser-list > button:is(:hover, :focus-visible) { background: var(--fill); filter: none; text-decoration: none; }
+.menu-panel > button:active:not(:disabled), .chooser-list > button:active:not(:disabled) { transform: none; background: var(--fill-strong); }
+.menu-panel > button.danger { color: var(--warn); }
+.menu .icon { width: 1.05rem; height: 1.05rem; color: var(--soft); }
+.menu .danger .icon { color: inherit; }
+.menu-panel > * > span, .chooser-list span { flex: 1; line-height: 1.6; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-panel small { max-width: 6rem; color: var(--soft); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu small + .icon, .menu span + .icon:last-child { width: 0.95rem; height: 0.95rem; }
+/* Lo que está puesto lleva su marca */
+.menu [aria-pressed] > .icon:last-child, .chooser-list .icon { color: var(--accent); stroke-width: 2.5; }
+.menu [aria-pressed="false"] > .icon:last-child, .chooser-list [aria-pressed="false"] .icon { visibility: hidden; }
+.menu-panel > .menu-back { margin-bottom: 0.2rem; font-weight: 600; }
+@media (pointer: coarse) { .menu-panel > :is(a, button), .chooser-list > button { min-height: var(--touch); } }
+
+/* Elegir de una lista, o escribir uno nuevo */
+.chooser-list { display: grid; max-height: min(18rem, 45dvh); overflow-y: auto; overscroll-behavior: contain; }
+.chooser-list .icon { width: 1.05rem; height: 1.05rem; }
+.new-name { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem; }
+.new-name input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; min-height: 2.25rem; padding: 0.3rem 0.65rem; border-radius: 0.65rem; background: var(--fill); box-shadow: none; font-size: 0.9375rem; }
+.new-name button { flex: none; width: 2.25rem; height: 2.25rem; min-height: 0; }
+.new-name button .icon { width: 1.05rem; height: 1.05rem; color: inherit; stroke-width: 2.5; }
+.new-name button:disabled { opacity: 0.5; }
+@media (pointer: coarse) { .new-name input:not([type="checkbox"], [type="radio"]) { min-height: 2.5rem; font-size: 1rem; } }
+.detail .chooser { margin-top: 0.6rem; padding: 0.35rem; border-radius: var(--radius); background: var(--fill); }
+
+/* Crear o cambiar una etiqueta o una sección */
+.group-form ul { max-height: min(22rem, 45dvh); margin: 1.1rem 0 0; padding: 0 0.9rem; border-radius: var(--radius); background: var(--fill); list-style: none; overflow-y: auto; scrollbar-width: thin; }
+.group-form li + li { border-top: 0.5px solid var(--line); }
+.group-form .check > span { display: flex; flex: 1; align-items: center; gap: 0.7rem; min-width: 0; }
+.group-form .check > span > span:last-child { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.group-form small { display: block; color: var(--soft); font-size: 0.8125rem; }

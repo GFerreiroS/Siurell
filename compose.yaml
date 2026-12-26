@@ -1,0 +1,23 @@
+services:
+  siurell:
+    image: ghcr.io/gferreiros/siurell
+    container_name: siurell
+    restart: unless-stopped
+    ports:
+      - 8080:8080
+    volumes:
+      - siurell:/data
+      # To find your containers. Leave it out and Siurell works the same, only you add services yourself.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      # How this machine is called in the dashboard. Its own name if you leave it out.
+      # SIURELL_SELF_NAME: Home server
+      # Where your reverse proxy is, if you have one, to know who signs in and whether they use https.
+      # SIURELL_TRUSTED_PROXIES: 172.16.0.0/12
+      TZ: Etc/UTC
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+
+volumes:
+  siurell:

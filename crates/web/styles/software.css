@@ -1,0 +1,25 @@
+/* Versiones de lo que lleva el servidor */
+.versions-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 1rem 0.25rem 0; }
+.versions-bar p { margin: 0; color: var(--soft); }
+.versions-bar strong { display: block; color: var(--ink); font-size: 1.0625rem; font-weight: 600; }
+.versions { margin-top: 1.25rem; }
+.versions table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; padding: 0 1rem; border-radius: var(--group); background: var(--raised); }
+.versions caption { padding: 0 0.25rem 0.5rem; color: var(--soft); font-size: 0.875rem; font-weight: 500; text-align: left; }
+.versions :is(th, td) { width: 28%; padding: 0.65rem 0 0.65rem 0.75rem; border-top: 0.5px solid var(--line); font-weight: 400; text-align: left; vertical-align: top; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.versions th:first-child { width: 44%; padding-left: 0; }
+.versions thead th { border-top: 0; color: var(--soft); font-size: 0.8125rem; }
+.versions tbody th { font-weight: 600; }
+.versions tbody th a { color: inherit; }
+.versions small { display: block; color: var(--soft); font-size: 0.8125rem; font-weight: 400; }
+.versions .current small:last-child { color: var(--good-text); }
+.versions .current th small:last-child { color: var(--soft); }
+.versions .outdated td:last-child { color: var(--accent); font-weight: 600; }
+.versions-more { margin: 1.25rem 0 0; }
+.versions-more summary { min-height: var(--touch); padding: 0.6rem 0.25rem; color: var(--accent); font-weight: 500; cursor: pointer; }
+.versions-more .versions { margin-top: 0.25rem; }
+@media (max-width: 34rem) {
+  .versions :is(th, td) { width: 30%; padding-left: 0.5rem; font-size: 0.9375rem; }
+  .versions th:first-child { width: 40%; }
+  .versions table { padding: 0 0.8rem; }
+  .versions td { font-size: 0.875rem; }
+}

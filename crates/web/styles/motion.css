@@ -1,0 +1,103 @@
+/* Movimiento: arranca rápido y frena con suavidad. Lo que se va se va antes de que llegue lo nuevo. */
+
+/* Cambio de página: la que se va se desvanece en su sitio, y lo de la nueva aparece pieza a pieza sin moverse */
+.page { view-transition-name: page; }
+.page.other { view-transition-name: page-other; }
+.topbar { view-transition-name: topbar; }
+.side { view-transition-name: side; }
+:root:not(.rearranging, .retheme) {
+  &::view-transition-group(*) { animation: none; }
+  &::view-transition-old(*), &::view-transition-new(*) { width: auto; height: auto; mix-blend-mode: normal; }
+  &::view-transition-old(*) { animation: fade-out 0.1s ease-in both; }
+  &::view-transition-new(*) { animation: fade-in 0.2s ease-out both; }
+}
+:root:not(.retheme) {
+  &::view-transition-old(root) { display: none; }
+  &::view-transition-new(root) { animation: none; }
+  &::view-transition-group(topbar) { z-index: 2; animation: none; }
+  /* Con una sola imagen, la marca del menú sigue deslizándose */
+  &::view-transition-old(topbar), &.same-section::view-transition-old(side) { display: none; }
+  &::view-transition-new(topbar), &.same-section::view-transition-new(side) { animation: none; }
+}
+@keyframes fade-out { to { opacity: 0; } }
+
+/* La cascada. `arriving` dura lo justo: lo que cambie después no vuelve a aparecer */
+.arriving .page :is(.home-list li, .home-archived, .hosts-item, .github-card, .github-add, .activity-part, .settings-section, .versions-bar, .versions, .versions-more, .cpu > .trace, .metrics > .trace, .system > dl, .system .bench, .api h2, .api-list, .service-form > *, .board-cards > .panel) {
+  animation: var(--enter, pop) var(--time, 0.36s) var(--feel, var(--ease)) calc(40ms + var(--turn) * var(--step, 30ms)) backwards;
+}
+.arriving .page * { --turn: 0; }
+.arriving .page :nth-child(2) { --turn: 1; }
+.arriving .page :nth-child(3) { --turn: 2; }
+.arriving .page :nth-child(4) { --turn: 3; }
+.arriving .page :nth-child(5) { --turn: 4; }
+.arriving .page :nth-child(6) { --turn: 5; }
+.arriving .page :nth-child(7) { --turn: 6; }
+.arriving .page :nth-child(n + 8) { --turn: 7; }
+
+/* Al quitar un servicio o cambiar entre lista y tarjetas, cada uno va a su sitio nuevo */
+.rearranging :is(.page, .side) { view-transition-name: none; }
+.rearranging::view-transition-group(*) { animation-duration: 0.36s; animation-timing-function: var(--ease); }
+.rearranging :is(.launcher li, .home-list li) { view-transition-name: match-element; }
+.rearranging::view-transition-old(*) { animation: leave 0.2s var(--ease) both; }
+.rearranging::view-transition-new(*) { animation: fade-in 0.3s var(--ease) both; }
+@keyframes leave { to { opacity: 0; transform: scale(0.7); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Otro aspecto: el menú, la página y cada panel van de donde estaban a donde quedan mientras lo viejo se funde con
+   lo nuevo. Nada se estira: cada imagen conserva su tamaño dentro del hueco, que es lo que crece o encoge */
+:root.retheme {
+  --change: 0.6s;
+  *, ::before, ::after { transition: none !important; }
+  .panel { view-transition-name: var(--name); }
+  &::view-transition-group(*) { animation-duration: var(--change); animation-timing-function: var(--fold); }
+  &::view-transition-group(topbar) { z-index: 2; }
+  &::view-transition-image-pair(*) { overflow: clip; overflow-clip-margin: 1.5rem; }
+  &::view-transition-old(*), &::view-transition-new(*) { width: 100%; height: 100%; object-fit: none; object-position: 50% 0; animation-duration: var(--change); animation-timing-function: var(--fold); }
+  /* El menú viejo se ha ido cuando llega el nuevo: dos encima no se leen */
+  &::view-transition-old(topbar) { animation-duration: calc(var(--change) * 0.4); }
+  &::view-transition-new(topbar) { animation-duration: calc(var(--change) * 0.5); animation-delay: calc(var(--change) * 0.4); }
+}
+
+/* Inicio: los iconos aparecen uno tras otro, y el mes entra por su lado */
+:root:not(.settled) .launcher li { animation: var(--enter-icons, pop-icon) var(--time, 0.42s) var(--feel, var(--ease)) backwards; }
+:root .launcher li:nth-child(2) { animation-delay: calc(var(--step, 30ms) * 1); }
+:root .launcher li:nth-child(3) { animation-delay: calc(var(--step, 30ms) * 2); }
+:root .launcher li:nth-child(4) { animation-delay: calc(var(--step, 30ms) * 3); }
+:root .launcher li:nth-child(5) { animation-delay: calc(var(--step, 30ms) * 4); }
+:root .launcher li:nth-child(6) { animation-delay: calc(var(--step, 30ms) * 5); }
+:root .launcher li:nth-child(7) { animation-delay: calc(var(--step, 30ms) * 6); }
+:root .launcher li:nth-child(n + 8) { animation-delay: calc(var(--step, 30ms) * 7); }
+.from-right { animation: slide 0.34s var(--ease); }
+.from-left { --way: -1; animation: slide 0.34s var(--ease); }
+.day-events { animation: rise 0.3s var(--ease); }
+/* Las que puede elegir un tema propio */
+@keyframes enter-fade { from { opacity: 0; } }
+@keyframes enter-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes enter-zoom { from { opacity: 0; transform: scale(1.25); } }
+@keyframes enter-rise { from { opacity: 0; transform: translateY(2.5rem); } }
+@keyframes enter-drop { from { opacity: 0; transform: translateY(-2.5rem); } }
+@keyframes enter-left { from { opacity: 0; transform: translateX(-3.5rem); } }
+@keyframes enter-right { from { opacity: 0; transform: translateX(3.5rem); } }
+@keyframes enter-flip { from { opacity: 0; transform: perspective(50rem) rotateX(-75deg); } }
+@keyframes enter-blur { from { opacity: 0; filter: blur(16px); } }
+@keyframes enter-unfold { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 0); } }
+@keyframes enter-swing { from { opacity: 0; transform: translateY(-1rem) rotate(-9deg); } }
+@keyframes shake { 25% { rotate: -2.5deg; } 50% { rotate: 2deg; } 75% { rotate: -1deg; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92); } }
+@keyframes pop-icon { from { opacity: 0; transform: scale(0.6); } }
+@keyframes slide { from { opacity: 0; transform: translateX(calc(var(--way) * 2rem)); } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.6rem); } }
+
+/* Plegar y desplegar: la altura acompaña, y lo de debajo baja o sube con ella. Arranca suave: suele ser mucha */
+:root { --fold: cubic-bezier(0.35, 0, 0.15, 1); }
+.fold { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows 0.36s var(--fold), opacity 0.24s ease-out, visibility 0.36s; }
+.fold.open { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
+/* El margen deja sitio a las sombras y al borde de lo que tiene el foco */
+.fold > div { min-width: 0; min-height: 0; overflow: clip; overflow-clip-margin: 0.4rem; }
+details { interpolate-size: allow-keywords; }
+details::details-content { height: 0; opacity: 0; overflow: clip; overflow-clip-margin: 0.4rem; transition: height 0.36s var(--fold), opacity 0.24s ease-out, content-visibility 0.36s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

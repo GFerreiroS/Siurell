@@ -1,0 +1,143 @@
+/* Escritorio: iconos sueltos, ventanas grises con relieve y la barra de tareas, como en el año 2000 */
+:root[data-theme="desktop"][data-mode] {
+  color-scheme: light;
+  --bg: #3a6ea5; --raised: #fff; --ink: #000; --soft: #4a4a4a; --line: #a8a49c; --fill: #d4d0c8; --fill-strong: #b8b4ac; --selected: #fff;
+  --accent: #0a246a; --on-accent: #fff; --live: #008000; --warn: #c00000; --good-text: #006400; --caution-text: #7a4b00; --caution: #c07800;
+  --face: #d4d0c8; --on-bg: #fff; --title: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #cfe4ff));
+  --out: inset 1px 1px #fff, inset -1px -1px #404040, inset -2px -2px #808080; --in: inset 1px 1px #808080, inset 2px 2px #404040, inset -1px -1px #fff; --thin: inset 1px 1px #808080, inset -1px -1px #fff;
+  --cpu: var(--accent); --ram: var(--accent); --disk: var(--accent);
+  --radius: 0; --group: 0; --grip-radius: 0; --shadow: var(--out); --veil: 0%;
+}
+:root[data-theme="desktop"] {
+  & { scrollbar-gutter: auto; }
+  *, ::before, ::after { border-radius: 0 !important; }
+  .home-state::before, .start-status > strong::before, .launcher i { border-radius: 99px !important; }
+  body { font-family: Tahoma, "MS Sans Serif", Arimo, "Liberation Sans", Arial, sans-serif; font-size: 0.875rem; line-height: 1.4; }
+  h1, h2, h3 { letter-spacing: 0; }
+
+  /* Botones con relieve */
+  button:not(.day, .home-open, .bare, .coming *, .day-events *, .menu *, .chooser-list *, .choice *, .home-part h2 *, .grip-remove, .swatch, .icon-options *), .button, .choice :is(a, button) { min-height: 1.9rem; background: var(--face); color: var(--ink); box-shadow: var(--out); font-size: 0.875rem; font-weight: 400; transition: none; }
+  button:not(.day, .home-open, .bare):active:not(:disabled), .button:active { box-shadow: var(--in); transform: none; }
+  button.danger { color: var(--warn); }
+  .choice { gap: 2px; padding: 0; background: none; }
+  .choice::before { display: none; }
+  .choice :is([aria-pressed="true"], [aria-current]) { background: color-mix(in srgb, var(--face) 50%, var(--raised)); box-shadow: var(--in); }
+  input:not([type="checkbox"], [type="radio"]), select, textarea { background: var(--raised); box-shadow: var(--in); }
+  .check input { width: 1.1rem; height: 1.1rem; background: var(--raised); box-shadow: var(--in); }
+  .check input:checked { background: var(--raised); }
+  .check input::after { display: none; }
+  .check input:checked::after { display: block; inset: 0; width: auto; height: auto; background: none; box-shadow: none; transform: none; content: "✓"; font: 700 0.875rem/1.15rem Tahoma, sans-serif; text-align: center; }
+
+  /* Ventanas */
+  dialog, .menu, .page:not(:has(.start)), .side:not([hidden]) { background: var(--face); box-shadow: var(--out), 2px 2px 6px #0006; }
+  .page:not(:has(.start)) { padding: 1rem 1.1rem 1.2rem; }
+  .side:not([hidden]) { padding: 3px 3px 0.8rem; }
+  .side-title { min-height: 0; padding: 0.15rem 0.5rem; background: var(--title); color: var(--on-accent); font-size: 0.875rem; }
+  .side > :not(.side-title) { margin-inline: 0.5rem; }
+  .group, .hosts-item, .page dl:not(.home-facts) { box-shadow: var(--in); }
+  .cards .group { box-shadow: none; }
+  .menu-panel > :is(a, button):is(:hover, :focus-visible), .chooser-list > button:is(:hover, :focus-visible) { background: var(--accent); color: var(--on-accent); }
+  .menu-panel > :is(a, button):is(:hover, :focus-visible) * { color: inherit; }
+
+  /* El menú Inicio, sin animaciones ni redondeos */
+  .as-start li { min-height: 2.1rem; }
+  .as-start li .service-icon { width: 1.6rem; height: 1.6rem; }
+  .as-start li .plain { background: none; color: var(--accent); }
+  .as-start li[aria-selected="true"] .plain { color: inherit; }
+  .as-start > .palette-band { background: linear-gradient(0deg, var(--accent), #000); }
+  .as-start li.apart::before { height: 2px; background: linear-gradient(#808080 50%, #fff 50%); }
+
+  /* Los paneles: su barra de título y lo de dentro hundido */
+  .board-cards > .panel::before { content: ""; position: absolute; inset: calc(var(--gap) / 2); background: var(--face); box-shadow: var(--out), 2px 2px 6px #0004; }
+  .board-cards .panel-title { position: relative; display: flex; align-items: center; height: 1.4rem; margin: 3px 3px 0; padding: 0 0.4rem; background: linear-gradient(90deg, #707070, #b4b4b4); color: #fff; font-weight: 700; }
+  .board-cards .panel-title::after { content: "×"; display: grid; place-items: center; width: 1.05rem; height: 0.95rem; margin-left: auto; background: var(--face); box-shadow: var(--out); color: var(--ink); line-height: 1; }
+  .board-cards .panel:is(:hover, :focus-within) .panel-title { background: var(--title); }
+  .board-cards .panel-body { height: calc(100% - 1.4rem - 3px); padding: 3px; }
+  .card { background: var(--raised); box-shadow: var(--in); }
+
+  /* Iconos del escritorio, de arriba abajo */
+  .launcher { --icon: calc(2.9rem * var(--icon-size, 1)); grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); grid-auto-flow: column; align-content: stretch; }
+  .launcher a { gap: 0.3rem; padding: 0.3rem 0; color: var(--on-bg); }
+  .launcher a:hover { background: none; }
+  .launcher a:is(:hover, :active) .service-icon { transform: none; }
+  .launcher .service-icon { background: none; box-shadow: none; }
+  .launcher .service-icon:not(.picture) { background: var(--tint); }
+  .launcher .service-icon.picture { padding: 0; }
+  .launcher .tile-name { padding: 0 3px; font-size: 0.8125rem; font-weight: 400; }
+  .launcher a:is(:hover, :focus-visible) .tile-name { background: var(--accent); color: var(--on-accent); outline: 1px dotted #f5db95; }
+  .launcher .down .service-icon { opacity: 0.55; }
+  .launcher i { top: 2.2rem; left: calc(50% + 0.7rem); width: 0.95rem; height: 0.95rem; border: 0; border-radius: 99px !important; background: linear-gradient(45deg, #0000 43%, #fff 43% 57%, #0000 57%), linear-gradient(-45deg, #0000 43%, #fff 43% 57%, #0000 57%), #d80000; }
+  .launcher button { min-height: 0 !important; box-shadow: var(--out); }
+  :is(.greeting, .clock, .start-status) { color: var(--on-bg); }
+  .greeting p { color: var(--on-bg); }
+  .start-status > strong { color: var(--on-bg); }
+  .start-status > .start-problems { background: #ffffe1; color: #000; box-shadow: 0 0 0 1px #000; }
+  .clock { font-weight: 400; }
+
+  .machine-list { padding: 2px; }
+  .machine-list .gauge-leds { display: none; }
+  .machine-list li { flex: none; }
+  .machine-list li a { display: grid; grid-template-columns: minmax(4rem, 7rem) minmax(0, 1fr); min-height: 1.9rem; }
+  .machine-list li div { display: contents; }
+  .machine-list li a { padding: 0.2rem 0.5rem; }
+  .machine-list li + li a { border: 0; }
+  .machine-list li a:hover { background: var(--accent); color: var(--on-accent); }
+  .machine-list li a:hover * { color: var(--on-accent); }
+  .machine-list h3 { font-size: inherit; font-weight: 400; }
+  .machine-list .usage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; font-size: inherit; }
+  .machine-list .usage span { display: grid; grid-template-columns: auto minmax(1rem, 1fr) 2.2rem; align-items: center; gap: 0.35rem; margin: 0; }
+  .machine-list .usage span::before { content: ""; order: 1; height: 0.95rem; padding: 2px; background: repeating-linear-gradient(90deg, #0000 0 6px, var(--raised) 6px 8px) content-box, linear-gradient(var(--bar), var(--bar)) 2px 0 / calc(var(--value) - 4px) 100% no-repeat var(--raised); box-shadow: var(--in); }
+  .machine-list .usage b { order: 2; font-weight: 400; }
+
+  .calendar .weekdays { background: #808080; }
+  .weekdays abbr { color: #fff; font-weight: 400; }
+  .day { font-size: inherit; font-weight: 400; transition: none; }
+  .day:hover:not(:disabled) { background: var(--face); }
+  .day:has(i) b { font-weight: 700; text-decoration: underline; }
+  .day span { display: none; }
+  .day.today b, .day.today.holiday b { background: var(--accent); color: var(--on-accent); }
+  .day-card > header .round:not(.primary) { width: 1.9rem; }
+  .weather, .weather.night, .weather.grey { background: var(--raised); color: var(--ink); }
+  .weather ul { border-top-color: var(--line); }
+  .weather .icon { color: var(--accent); }
+  .feed > h2 { display: none; }
+  .feed li { padding: 0.12rem 0; font-size: inherit; }
+  .feed b { font-weight: 400; }
+  .feed small { font-size: inherit; }
+
+  .topbar { border-radius: 0; background: var(--face); box-shadow: inset 0 1px #fff, 0 -1px #d4d0c8; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (min-width: 45.01rem) {
+  :root[data-theme="desktop"] {
+    main { padding-top: 1rem; padding-bottom: 4rem; }
+    .side { top: 1rem; }
+    .topbar { position: fixed; inset: auto 0 0; gap: 0.25rem; width: auto; margin: 0; padding: 0.25rem; }
+    .topbar::before { display: none; }
+    .topbar a { flex: 0 1 9.5rem; justify-content: start; min-height: 1.8rem; padding: 0 0.6rem; box-shadow: var(--out); font-size: 0.875rem; font-weight: 400; }
+    .topbar a:not([aria-current]):hover { background: none; }
+    .topbar a[aria-current] { background: color-mix(in srgb, var(--face) 50%, var(--raised)); box-shadow: var(--in); font-weight: 700; }
+    .topbar .icon { width: 1rem; height: 1rem; color: var(--accent); }
+    .topbar .activity-count { margin-left: auto; }
+    /* «Inicio» abre el buscador */
+    .topbar > button { order: -1; min-height: 1.8rem; margin: 0 0.2rem 0 0; padding: 0 0.6rem; font-size: 0; }
+    .topbar > button::before { display: none; }
+    .topbar > button * { font-size: 0; }
+    .topbar > button::after { content: "Start"; font-size: 0.9375rem; font-weight: 700; }
+    .toast-area { bottom: 3.5rem; }
+  }
+}
+@media (min-width: 64rem) {
+  :root[data-theme="desktop"] {
+    main:has(.start) { max-width: none; padding: 0.5rem 0.6rem 2.8rem; }
+    .start { --row: max(1.3rem, (100dvh - 3.3rem) / 24); --gap: 0.6rem; }
+    .board-edit.quiet { top: 0.4rem; right: 0.4rem; width: 1.7rem; height: 1.7rem; background: none; box-shadow: none; color: var(--on-bg); }
+  }
+}
+@media (max-width: 63.99rem) {
+  :root[data-theme="desktop"] {
+    .panel { --gap: 0; }
+    .launcher { grid-template: auto / repeat(auto-fill, minmax(5rem, 1fr)); grid-auto-flow: row; }
+    .machine-list .usage { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+    .machine-list .usage span { grid-template-columns: 2.4rem minmax(1rem, 1fr) 2.6rem; }
+  }
+}

@@ -1,0 +1,240 @@
+AF|Afghanistan|@af
+AL|Albania
+DZ|Algeria
+AS|American Samoa|@as
+AD|Andorra
+AO|Angola
+AI|Anguilla
+AG|Antigua and Barbuda
+AR|Argentina
+AM|Armenia
+AW|Aruba
+AU|Australia|AU-ACT=Australian Capital Territory|AU-NSW=New South Wales|AU-NT=Northern Territory|AU-QLD=Queensland|AU-SA=South Australia|AU-TAS=Tasmania|AU-VIC=Victoria|AU-WA=Western Australia
+AT|Austria|AT-1=Burgenland|AT-2=Kärnten|AT-3=Niederösterreich|AT-4=Oberösterreich|AT-5=Salzburg|AT-6=Steiermark|AT-7=Tirol|AT-8=Vorarlberg|AT-9=Wien
+AZ|Azerbaijan|@az
+AX|Åland Islands
+BS|Bahamas
+BH|Bahrain
+BD|Bangladesh
+BB|Barbados
+BY|Belarus
+BE|Belgium
+BZ|Belize
+BJ|Benin
+BM|Bermuda
+BT|Bhutan|@bt
+BO|Bolivia
+BA|Bosnia and Herzegovina|BA-BIH=Federacija Bosne i Hercegovine|BA-SRP=Republika Srpska
+BW|Botswana
+BR|Brazil|BR-SP=São Paulo
+VG|British Virgin Islands
+BN|Brunei|@bn
+BG|Bulgaria
+BF|Burkina Faso
+BI|Burundi
+KH|Cambodia
+CM|Cameroon
+CA|Canada|CA-AB=Alberta|CA-BC=British Columbia|CA-MB=Manitoba|CA-NB=New Brunswick|CA-NL=Newfoundland and Labrador|CA-NT=Northwest Territories|CA-NS=Nova Scotia|CA-NU=Nunavut|CA-ON=Ontario|CA-PE=Prince Edward Island|CA-QC=Quebec|CA-SK=Saskatchewan|CA-YT=Yukon
+CV|Cape Verde
+BQ|Caribbean Netherlands|BQ-BO=Bonaire|BQ-SA=Saba|BQ-SE=Sint Eustatius
+KY|Cayman Islands
+CF|Central African Republic
+TD|Chad
+CL|Chile|CL-AP=Arica y Parinacota|CL-NB=Ñuble
+CN|China
+CX|Christmas Island
+CC|Cocos (Keeling) Islands
+CO|Colombia
+KM|Comoros
+CG|Congo
+CK|Cook Islands
+CR|Costa Rica
+HR|Croatia
+CU|Cuba
+CW|Curaçao
+CY|Cyprus
+CZ|Czechia
+CD|DR Congo
+DK|Denmark
+DJ|Djibouti
+DM|Dominica
+DO|Dominican Republic
+EC|Ecuador
+EG|Egypt
+SV|El Salvador|SV-SS=San Salvador
+GQ|Equatorial Guinea
+ER|Eritrea
+EE|Estonia
+SZ|Eswatini
+ET|Ethiopia
+FK|Falkland Islands
+FO|Faroe Islands
+FJ|Fiji|@fj
+FI|Finland
+FR|France
+GF|French Guiana
+PF|French Polynesia
+GA|Gabon
+GM|Gambia
+GE|Georgia
+DE|Germany|DE-BW=Baden-Württemberg|DE-BY=Bayern|DE-BE=Berlin|DE-BB=Brandenburg|DE-HB=Bremen|DE-HH=Hamburg|DE-HE=Hessen|DE-MV=Mecklenburg-Vorpommern|DE-NI=Niedersachsen|DE-NW=Nordrhein-Westfalen|DE-RP=Rheinland-Pfalz|DE-SL=Saarland|DE-SN=Sachsen|DE-ST=Sachsen-Anhalt|DE-SH=Schleswig-Holstein|DE-TH=Thüringen
+GH|Ghana
+GI|Gibraltar
+GR|Greece
+GL|Greenland
+GD|Grenada
+GP|Guadeloupe
+GU|Guam|@gu
+GT|Guatemala
+GG|Guernsey
+GN|Guinea
+GW|Guinea-Bissau
+GY|Guyana
+HT|Haiti
+HN|Honduras
+HK|Hong Kong
+HU|Hungary
+IS|Iceland
+IN|India|@indian
+ID|Indonesia
+IR|Iran|@ir
+IQ|Iraq
+IE|Ireland
+IM|Isle of Man
+IL|Israel|@jewish
+IT|Italy|IT-32=Trentino-Alto Adige
+CI|Ivory Coast
+JM|Jamaica
+JP|Japan
+JE|Jersey
+JO|Jordan|@jo
+KZ|Kazakhstan
+KE|Kenya
+KI|Kiribati
+KW|Kuwait|@kw
+KG|Kyrgyzstan|@kg
+LA|Laos|@la
+LV|Latvia
+LB|Lebanon|@lb
+LS|Lesotho
+LR|Liberia
+LY|Libya
+LI|Liechtenstein
+LT|Lithuania
+LU|Luxembourg
+MO|Macao|@mo
+MG|Madagascar
+MW|Malawi
+MY|Malaysia|@malaysia
+MV|Maldives|@mv
+ML|Mali
+MT|Malta
+MH|Marshall Islands
+MQ|Martinique
+MR|Mauritania
+MU|Mauritius|@mu
+YT|Mayotte|@yt
+MX|Mexico
+FM|Micronesia|FM-TRK=Chuuk|FM-KSA=Kosrae|FM-PNI=Pohnpei|FM-YAP=Yap
+MD|Moldova
+MC|Monaco
+MN|Mongolia
+ME|Montenegro
+MS|Montserrat
+MA|Morocco
+MZ|Mozambique
+MM|Myanmar|@mm
+NA|Namibia
+NR|Nauru
+NP|Nepal|@np
+NL|Netherlands
+NC|New Caledonia
+NZ|New Zealand|NZ-AUK=Auckland|NZ-BOP=Bay of Plenty|NZ-CAN=Canterbury|NZ-CIT=Chatham Islands Territory|NZ-GIS=Gisborne|NZ-WGN=Greater Wellington|NZ-HKB=Hawke's Bay|NZ-MWT=Manawatū-Whanganui|NZ-MBH=Marlborough|NZ-NSN=Nelson|NZ-NTL=Northland|NZ-OTA=Otago|NZ-STL=Southland|NZ-TKI=Taranaki|NZ-WKO=Waikato|NZ-WTC=West Coast
+NI|Nicaragua
+NE|Niger
+NG|Nigeria
+NU|Niue
+NF|Norfolk Island
+KP|North Korea|@kp
+MK|North Macedonia
+MP|Northern Mariana Islands
+NO|Norway
+OM|Oman|@om
+PK|Pakistan|@pk
+PW|Palau
+PA|Panama
+PG|Papua New Guinea
+PY|Paraguay
+PE|Peru
+PH|Philippines
+PN|Pitcairn Islands
+PL|Poland
+PT|Portugal|PT-30=Região Autónoma da Madeira|PT-20=Região Autónoma dos Açores
+PR|Puerto Rico
+QA|Qatar|@qa
+RE|Réunion|@re
+RO|Romania
+RU|Russia
+RW|Rwanda
+BL|Saint Barthélemy
+SH|Saint Helena, Ascension and Tristan da Cunha|SH-AC=Ascension|SH-HL=Saint Helena|SH-TA=Tristan da Cunha
+KN|Saint Kitts and Nevis
+LC|Saint Lucia
+MF|Saint Martin
+PM|Saint Pierre and Miquelon
+VC|Saint Vincent and the Grenadines
+WS|Samoa
+SM|San Marino
+SA|Saudi Arabia|@sa
+ST|São Tomé and Príncipe
+SN|Senegal
+RS|Serbia
+SC|Seychelles
+SL|Sierra Leone
+SG|Singapore
+SX|Sint Maarten
+SK|Slovakia
+SI|Slovenia
+SB|Solomon Islands
+SO|Somalia
+ZA|South Africa
+KR|South Korea
+SS|South Sudan
+ES|Spain|ES-AN=Andalucía|ES-AR=Aragón|ES-CN=Canarias|ES-CB=Cantabria|ES-CL=Castilla y León|ES-CM=Castilla-La Mancha|ES-CT=Catalunya|ES-VC=Comunidad Valenciana|ES-MD=Comunidad de Madrid|ES-EX=Extremadura|ES-GA=Galicia|ES-IB=Illes Balears|ES-RI=La Rioja|ES-NC=Navarra|ES-PV=País Vasco|ES-AS=Principado de Asturias|ES-MC=Región de Murcia
+LK|Sri Lanka|@lk
+SD|Sudan
+SR|Suriname
+SJ|Svalbard and Jan Mayen
+SE|Sweden
+CH|Switzerland|CH-AG=Aargau|CH-AR=Appenzell Ausserrhoden|CH-AI=Appenzell Innerrhoden|CH-BL=Basel-Landschaft|CH-BS=Basel-Stadt|CH-BE=Berne|CH-FR=Fribourg|CH-GE=Genève|CH-GL=Glarus|CH-GR=Graubünden|CH-JU=Jura|CH-LU=Luzern|CH-NE=Neuchâtel|CH-NW=Nidwalden|CH-OW=Obwalden|CH-SG=Sankt Gallen|CH-SH=Schaffhausen|CH-SZ=Schwyz|CH-SO=Solothurn|CH-TG=Thurgau|CH-TI=Ticino|CH-UR=Uri|CH-VS=Valais|CH-VD=Vaud|CH-ZG=Zug|CH-ZH=Zürich
+SY|Syria
+TW|Taiwan|@taiwan
+TJ|Tajikistan|@tj
+TZ|Tanzania
+TH|Thailand|@th
+TL|Timor-Leste|@tl
+TG|Togo
+TK|Tokelau
+TO|Tonga
+TT|Trinidad and Tobago
+TN|Tunisia
+TM|Turkmenistan|@tm
+TC|Turks and Caicos Islands
+TV|Tuvalu
+TR|Türkiye
+UG|Uganda
+UA|Ukraine
+AE|United Arab Emirates|@ae
+GB|United Kingdom|GB-ENG=England|GB-NIR=Northern Ireland|GB-SCT=Scotland|GB-WLS=Wales
+US|United States|US-AL=Alabama|US-AK=Alaska|US-AZ=Arizona|US-CA=California|US-CO=Colorado|US-CT=Connecticut|US-DE=Delaware|US-GA=Georgia|US-HI=Hawaii|US-ID=Idaho|US-IL=Illinois|US-IN=Indiana|US-IA=Iowa|US-KS=Kansas|US-KY=Kentucky|US-LA=Louisiana|US-ME=Maine|US-MD=Maryland|US-MA=Massachusetts|US-MI=Michigan|US-MN=Minnesota|US-MS=Mississippi|US-MO=Missouri|US-MT=Montana|US-NE=Nebraska|US-NH=New Hampshire|US-NJ=New Jersey|US-NM=New Mexico|US-NY=New York|US-NC=North Carolina|US-ND=North Dakota|US-OH=Ohio|US-OK=Oklahoma|US-OR=Oregon|US-PA=Pennsylvania|US-RI=Rhode Island|US-SC=South Carolina|US-SD=South Dakota|US-TN=Tennessee|US-TX=Texas|US-UT=Utah|US-VT=Vermont|US-VA=Virginia|US-WV=West Virginia|US-WI=Wisconsin
+VI|United States Virgin Islands
+UY|Uruguay
+UZ|Uzbekistan|@uz
+VU|Vanuatu
+VA|Vatican City
+VE|Venezuela
+VN|Vietnam
+WF|Wallis and Futuna
+YE|Yemen
+ZM|Zambia
+ZW|Zimbabwe

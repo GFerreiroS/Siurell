@@ -1,0 +1,36 @@
+/* Alta y edición de un servicio */
+.service-form { max-width: 38rem; margin: 0; }
+.service-form select[aria-invalid] { box-shadow: inset 0 0 0 1.5px var(--warn); }
+/* Interruptores juntos, como una lista */
+.service-form .check { margin-top: 0; padding: 0.55rem 1rem; background: var(--raised); }
+.service-form > .check { margin-top: 1.25rem; border-radius: var(--radius); }
+.service-form fieldset .check + .check { border-top: 0.5px solid var(--line); }
+.service-form fieldset .field + .check { margin-top: 1rem; border-radius: var(--radius) var(--radius) 0 0; }
+.service-form fieldset .check:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* El hueco está siempre: si apareciera al salir del campo, movería lo que se está pulsando. */
+.service-reach { min-height: 1.5em; margin: 0.35rem 0 0; font-size: 0.875rem; }
+.service-reach::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.5rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.service-reach:empty::before { display: none; }
+.service-reach[data-reach="Reachable"]::before { background: var(--live); box-shadow: none; }
+.service-reach[data-reach="Unreachable"] { color: var(--warn); }
+
+.service-form fieldset { min-width: 0; margin: 2rem 0 0; padding: 0; border: 0; }
+.service-form fieldset > legend { padding: 0; font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.012em; }
+.service-form legend + .field { margin-top: 0.75rem; }
+.service-form fieldset.service-new-host { margin-top: 1rem; padding: 1rem 1.1rem 1.2rem; border-radius: var(--group); background: var(--fill); }
+.service-form .service-new-host > legend { float: left; width: 100%; }
+
+.service-form details { margin-top: 2rem; }
+.service-form summary { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.012em; cursor: pointer; }
+.service-form summary::-webkit-details-marker { display: none; }
+.service-form summary::after { content: ""; width: 0.5rem; height: 0.5rem; margin: 0 0.3rem 0 auto; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.35s var(--spring); }
+.service-form details[open] > summary::after { transform: rotate(45deg); }
+.service-form summary + .field { margin-top: 0.5rem; }
+
+.service-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 1.25rem; }
+
+.service-form > .form-error { margin: 1.25rem 0 0; }
+.service-form > .form-error:empty { display: none; }
+@media (min-width: 30rem) { .service-form .actions .danger { margin-left: auto; } }
+.service-about { margin-top: 1.5rem; }

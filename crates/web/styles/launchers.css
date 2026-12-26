@@ -1,0 +1,60 @@
+/* Las formas del buscador de Ctrl+K. La normal, en el centro, está en start.css */
+
+/* Menú Inicio: pegado a su botón, con el nombre de lado y el campo abajo, junto al ratón */
+@media (min-width: 45.01rem) {
+  dialog.as-start { --closed: translateY(-0.7rem); display: none; inset: auto; grid-template: "band list" minmax(0, 1fr) "band field" auto / auto minmax(0, 1fr); width: 21rem; max-height: calc(100dvh - 5rem); margin: 0; padding: 3px; }
+  dialog.as-start.upwards { --closed: translateY(0.7rem); }
+  dialog.as-start[open] { display: grid; }
+  dialog.as-start:not(.upwards) { grid-template: "band field" auto "band list" minmax(0, 1fr) / auto minmax(0, 1fr); }
+  .as-start > div { grid-area: field; border: 0; padding: 0.4rem; }
+  .as-start.upwards > div { border-top: 1px solid var(--line); }
+  .as-start:not(.upwards) > div { border-bottom: 1px solid var(--line); }
+  .as-start > ul { grid-area: list; padding: 0.25rem; overflow: auto; scrollbar-width: thin; }
+  .as-start > .palette-band { grid-area: band; margin: 0; padding: 0.7rem 0.15rem 0.5rem; background: linear-gradient(0deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #000)); color: var(--on-accent); font-size: 1.375rem; font-weight: 800; line-height: 1.2; writing-mode: sideways-lr; }
+  .as-start li { min-height: 2.5rem; padding-block: 0.2rem; border-radius: 0.5rem; }
+  .as-start li .service-icon { width: 1.75rem; height: 1.75rem; }
+  .as-start li > span:not(.service-icon) { font-size: 0.8125rem; }
+  .as-start li > .icon, .as-start li:has(.plain) > span:not(.service-icon) { display: none; }
+  .as-start input:not([type="checkbox"], [type="radio"]) { min-height: 2.4rem; padding: 0 0.7rem 0 2.3rem; border-radius: 0.5rem; background: var(--fill); font-size: 0.9375rem; }
+  .as-start > div .icon { left: 1rem; width: 1.1rem; height: 1.1rem; top: calc(50% - 0.55rem); }
+}
+.palette-band { display: none; }
+@media (min-width: 45.01rem) { .as-start > .palette-band { display: block; } }
+.palette li.apart { margin-top: 0.6rem; }
+.palette li.apart { position: relative; }
+.palette li.apart::before { content: ""; position: absolute; inset: -0.33rem 0.4rem auto; height: 1px; background: var(--line); }
+.as-start::backdrop, .as-start[open]::backdrop { background: #0000; }
+
+/* Una línea arriba del todo */
+@media (min-width: 45.01rem) {
+  dialog.as-strip { --closed: translateY(-100%); inset: 0 0 auto; width: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; }
+  dialog.as-strip[open] { display: grid; grid-template-columns: 18rem minmax(0, 1fr); align-items: center; }
+  .as-strip > div { border: 0; }
+  .as-strip input:not([type="checkbox"], [type="radio"]) { min-height: 2.3rem; padding: 0 0.6rem 0 2.2rem; font-size: 1em; }
+  .as-strip > div .icon { left: 0.7rem; top: calc(50% - 0.5rem); width: 1rem; height: 1rem; }
+  .as-strip ul { display: flex; min-width: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; }
+  .as-strip li { flex: none; min-height: 2.3rem; padding: 0 0.8rem; border-radius: 0; }
+  .as-strip li > :not(strong) { display: none; }
+  .as-strip::backdrop, .as-strip[open]::backdrop { background: #0000; }
+}
+
+/* A pantalla completa, con iconos grandes */
+dialog.as-grid { --closed: scale(1.08); width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: clamp(1rem, 7vh, 5rem) clamp(1rem, 8vw, 9rem); border: 0; border-radius: 0 !important; background: color-mix(in srgb, var(--bg) 62%, transparent); box-shadow: none; -webkit-backdrop-filter: blur(28px) saturate(150%); backdrop-filter: blur(28px) saturate(150%); }
+dialog.as-grid[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2.5rem; }
+.as-grid > div { justify-self: center; width: min(22rem, 100%); border: 0; }
+.as-grid input:not([type="checkbox"], [type="radio"]) { min-height: 2.6rem; padding-left: 2.8rem; border-radius: var(--radius); background: var(--fill-strong); font-size: 1rem; }
+.as-grid > div .icon { width: 1.1rem; height: 1.1rem; top: calc(50% - 0.55rem); }
+.as-grid ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); align-content: start; gap: 1.2rem 0.5rem; padding: 0; overflow: auto; scrollbar-width: none; }
+.as-grid li { flex-direction: column; gap: 0.6rem; padding: 0.8rem 0.4rem; text-align: center; }
+.as-grid li.apart { margin: 0; }
+.as-grid li.apart::before, .as-grid li > :is(.icon, span:not(.service-icon)) { display: none; }
+.as-grid li[aria-selected="true"] { background: var(--fill-strong); color: var(--ink); }
+.as-grid li .service-icon { width: 4rem; height: 4rem; border-radius: 26%; font-size: 1.6rem; }
+.as-grid li .service-icon .icon { width: 50%; height: 50%; }
+.as-grid li strong { max-width: 100%; }
+
+/* En un lado, de arriba abajo */
+@media (min-width: 45.01rem) {
+  dialog.as-side { --closed: translateX(-100%); inset: 0 auto 0 0; width: 22rem; height: 100%; max-height: none; margin: 0; border-radius: 0; }
+  .as-side ul { max-height: calc(100% - 3.7rem); overflow: auto; scrollbar-width: thin; }
+}

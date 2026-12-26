@@ -1,0 +1,29 @@
+/* Máquinas */
+.hosts-notice { margin-top: 1.5rem; max-width: 36rem; }
+.hosts-notice p { margin: 0.5rem 0 1rem; }
+.hosts-list, .hosts-tags, .hosts-services { margin: 0; padding: 0; list-style: none; }
+.hosts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); align-items: start; gap: 0.9rem; }
+.hosts-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 1rem; padding: 1.1rem 1.2rem 0.6rem; border-radius: 1.4rem; background: var(--raised); }
+.hosts-info { display: grid; justify-items: start; align-content: start; gap: 0.2rem; min-width: 0; }
+.hosts-info h2 a { color: inherit; }
+.hosts-info h2, .hosts-info code, .hosts-tags li, .hosts-services { min-width: 0; overflow-wrap: anywhere; }
+.hosts-info code { color: var(--soft); font-size: 0.875rem; }
+.hosts-info .usage span { display: inline-block; margin-right: 0.8rem; }
+.hosts-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.hosts-tags li { padding: 0.1rem 0.65rem; border-radius: 99px; background: var(--fill); font-size: 0.8125rem; }
+.hosts-item details, .hosts-empty, .hosts-actions { grid-column: 1 / -1; }
+.hosts-actions { display: flex; align-items: center; gap: 0.25rem; padding-top: 0.5rem; border-top: 0.5px solid var(--line); }
+.hosts-actions a { display: inline-flex; align-items: center; min-height: var(--touch); margin-right: auto; }
+.hosts-actions :is(button, a) { font-size: 0.9375rem; font-weight: 500; }
+.hosts-actions button:last-child { color: var(--warn); margin-right: -0.6rem; }
+.hosts-empty { margin: 0; color: var(--soft); font-size: 0.9375rem; }
+.hosts-item summary { width: fit-content; padding: 0.2rem 0.75rem 0.2rem 0; color: var(--soft); font-size: 0.9375rem; cursor: pointer; }
+.hosts-item summary:hover { color: var(--ink); }
+.hosts-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 0 1.25rem; }
+.hosts-item .hosts-services { padding: 0.25rem 0 0 1.1rem; }
+.hosts-services a { display: inline-block; padding: 0.35rem 0; }
+.hosts-services small { margin-left: 0.5rem; color: var(--soft); font-size: 0.875rem; }
+.hosts-form { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .hosts-item summary, .hosts-services a { padding-block: 0.65rem; }
+}

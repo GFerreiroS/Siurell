@@ -1,0 +1,185 @@
+/* Siurell: un pueblo de Mallorca. Cal, persianas verdes, tejas y paperins, y al fondo la Serra. De noche, la revetla */
+@font-face { font-family: "Caveat Brush"; font-display: swap; src: url("/app/fonts/caveat-brush-400.woff2") format("woff2"); }
+@font-face { font-family: "Bellota Text"; font-weight: 400; font-display: swap; src: url("/app/fonts/bellota-text-400.woff2") format("woff2"); }
+@font-face { font-family: "Bellota Text"; font-weight: 700; font-display: swap; src: url("/app/fonts/bellota-text-700.woff2") format("woff2"); }
+:root[data-theme="siurell"] {
+  --bg: light-dark(#f4c45c, #1b1a36); --raised: light-dark(#fffaf0, #2b2850); --ink: light-dark(#3b2415, #fff3dc); --soft: light-dark(#6f5440, #c9bfd6);
+  --line: light-dark(#3b241533, #fff3dc2e); --fill: light-dark(#3b241514, #fff3dc1a); --fill-strong: light-dark(#3b24152e, #fff3dc38); --selected: light-dark(#fff, #4a457e);
+  --accent: light-dark(#c4281c, #ffb733); --on-accent: light-dark(#fff, #2a1206); --live: light-dark(#1f7a45, #5cc98a); --warn: light-dark(#b3161b, #ff8574);
+  --on-warn: light-dark(#fff, #2b0002); --good-text: light-dark(#1b6b3c, #6fd89b); --caution-text: light-dark(#8a4b00, #ffc163); --caution: light-dark(#e08600, #ffb340);
+  --cpu: #cf2a1e; --ram: light-dark(#1f7a45, #3aa566); --disk: #eba51f;
+  --veil: light-dark(#fbdf9fb8, #1b1a3699);
+  --edge: light-dark(#5b3a22, #12112a); --shutter: #2f6b4a; --shutter-dark: #1d4731; --stone: #d9a95f;
+  --brush: "Caveat Brush", "Segoe Print", cursive; --scene: url("/app/siurell/poble-dia.webp"); --strokes: url("/app/siurell/pinzellades.svg");
+  --radius: 0.8rem; --group: 1.1rem; --grip-radius: 1.1rem; --shadow: 0 0.2rem 0 light-dark(#5b3a2259, #0d0c22b3);
+  & { scrollbar-gutter: auto; }
+  body { font-family: "Bellota Text", system-ui, sans-serif; font-variant-ligatures: no-common-ligatures; }
+  &:not([data-wallpaper], [data-own]) body { background: var(--scene) bottom center / cover no-repeat fixed var(--bg); }
+  /* Fuera de Home hay letras sueltas encima de la foto: con un velo se leen */
+  &:not([data-wallpaper], [data-own]):not(:has(.start)) body { background: linear-gradient(var(--veil), var(--veil)) fixed, var(--scene) bottom center / cover no-repeat fixed var(--bg); }
+  :is(h1, h2, .side-title, .clock, .topbar, .bubble, .weather-temp) { font-family: var(--brush); font-weight: 400; letter-spacing: 0; }
+  h2 { font-size: 1.5rem; }
+  :is(strong, b, .home-open, .home-facts dd) { font-weight: 700; }
+  :is(button, input, select, textarea) { font-variant-ligatures: inherit; }
+  button, .button { font-weight: 700; }
+
+  /* Barro encalado con una tira de pinceladas arriba */
+  .card, .hosts-item, .settings-section, .github-card, .cards .group > li, .trace, .api-list, .activity-part ul, .page :not(.cards) > .home-part .group, .activity-empty, .versions table { box-shadow: var(--shadow); }
+  .card:not(.weather), .hosts-item, .settings-section, .github-card, .cards .group > li, dialog:not(.as-grid) { background: var(--strokes) 0.9rem 0.35rem / 6.4rem auto repeat-x, var(--raised); }
+  .card { padding-top: 1.7rem; }
+  .cards .group > li { padding-top: 0.6rem; }
+  .hosts-item { padding-top: 1.7rem; }
+  .settings-section { padding-top: 1.9rem; }
+  .sheet-body { padding-top: 1.9rem; }
+  .card h2 { font-size: 1.5rem; font-weight: 400; line-height: 1.1; }
+  .side { --soft: light-dark(#5a3f2a, #c9bfd6); }
+  .side-title { font-size: 2.2rem; }
+  .side:not([hidden]) .choice.side-tabs, .side-extra:not(:empty) { padding: 0.35rem; border-radius: var(--group); background: var(--raised); box-shadow: var(--shadow); }
+  .side-tabs + .side-extra { border: 0; }
+  .choice.side-tabs::before { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  :is(.tools > p, .home-part h2 button, .page > p, .home-empty-hosts, .activity-more) { color: var(--ink); }
+  :is(.home-part h2, .activity-part h2, .system h2, .api h2) { font-size: 1.5rem; }
+  .home-part h2 button { font: inherit; }
+
+  /* El saludo: el siurell y lo que piensa */
+  .panel-greeting .greeting { display: grid; grid-template-rows: auto auto minmax(0, 1fr); justify-content: stretch; height: 100%; }
+  .greeting h1 { font-size: 2.9rem; line-height: 1; }
+  .greeting > p { margin: 0; color: var(--ink); font-size: 1.0625rem; font-weight: 700; }
+  .figure { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; margin-top: 0.9rem; }
+  .figure .bubble { position: relative; justify-self: start; min-width: 8.8rem; max-width: 100%; margin: 0; padding: 0.55rem 1rem 0.65rem; border-radius: 1.2rem; background: var(--raised); box-shadow: var(--shadow); font-size: 1.4375rem; line-height: 1.15; text-wrap: balance; }
+  .figure .bubble::after { content: ""; position: absolute; left: 6.2rem; top: calc(100% - 1px); width: 1.3rem; height: 1rem; background: var(--raised); clip-path: polygon(0 0, 100% 0, 30% 100%); }
+  .figure button { display: block; justify-self: start; min-height: 0; height: 100%; margin: 0; padding: 0.7rem 0 0; background: none; }
+  .figure button:active:not(:disabled) { transform: none; }
+  .figure img { display: block; height: 100%; max-width: 100%; object-fit: contain; object-position: 0 100%; transform-origin: 50% 100%; filter: drop-shadow(0 0.25rem 0 light-dark(#5b3a2259, #0d0c22b3)); -webkit-user-select: none; user-select: none; }
+  .figure button:hover img { rotate: -2deg; }
+  .figure img.hop { animation: hop 0.6s var(--ease); }
+
+  /* El reloj del campanario, y cómo se dice */
+  .panel-clock .panel-body { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; }
+  .clock { place-content: end center; height: auto; line-height: 0.8; }
+  .clock-said { margin: 0.35rem 0 0; font-size: 1.0625rem; font-weight: 700; text-align: center; }
+
+  /* Los servicios: una casa. Cada uno, una ventana; si no va, tiene las persianas cerradas */
+  .panel-services .panel-body { margin: 0 0.4rem; padding: 2.6rem 0.8rem 0.9rem; border-radius: 0 0 0.3rem 0.3rem; background: linear-gradient(0deg, var(--stone) 0 0.55rem, #0000 0) , light-dark(#fffaf0, #3c3868); box-shadow: var(--shadow); }
+  .panel-services .panel-body::before { content: ""; position: absolute; inset: 0 -0.4rem auto; height: 2.4rem; background: url("/app/siurell/teules.svg") round 0 0 / 3.5rem 2.4rem; background-repeat: round no-repeat; }
+  .launcher { --icon: calc(clamp(2.6rem, var(--row) * 1.75, 4.6rem) * var(--icon-size, 1)); --leaf: calc(var(--icon) * 0.44); gap: 0; }
+  .launcher a { gap: 0.4rem; padding: 0.3rem 0; }
+  .launcher a:hover { background: none; }
+  .launcher .service-icon { z-index: 0; border: 3px solid var(--stone); border-radius: 0.25rem; box-shadow: 0 0.35rem 0 -0.05rem var(--stone); }
+  .launcher .service-icon.picture { padding: calc(var(--icon) * 0.1); box-shadow: 0 0.35rem 0 -0.05rem var(--stone); }
+  .launcher a:is(:hover, :active) .service-icon { transform: none; }
+  .launcher a::before, .launcher a::after { content: ""; position: absolute; z-index: 1; top: 0.3rem; left: calc(50% - var(--icon) / 2 - var(--leaf)); width: var(--leaf); height: var(--icon); border: 2px solid var(--shutter-dark); border-radius: 0.15rem; background: linear-gradient(var(--shutter), var(--shutter)) 0 50% / 100% 3px no-repeat, repeating-linear-gradient(var(--shutter) 0 4px, var(--shutter-dark) 4px 6px); transform-origin: 100% 50%; transition: transform 0.35s var(--spring); }
+  .launcher a::after { left: calc(50% + var(--icon) / 2); transform-origin: 0 50%; }
+  .launcher a:hover::before { transform: perspective(20rem) rotateY(38deg); }
+  .launcher a:hover::after { transform: perspective(20rem) rotateY(-38deg); }
+  .launcher .down a::before { transform: translateX(100%) scaleX(1.136); transform-origin: 0 50%; }
+  .launcher .down a::after { transform: translateX(-100%) scaleX(1.136); transform-origin: 100% 50%; }
+  .launcher .tile-name { font-weight: 700; }
+  .launcher i { z-index: 2; top: calc(0.3rem + var(--icon) * 0.36); left: 50%; width: auto; height: auto; padding: 0 0.5rem; border: 2px solid #5b3a22; border-radius: 0.2rem; background: #f6e2b5; color: #3b2415; font: 400 0.9375rem/1.35 var(--brush); translate: -50% 0; rotate: -5deg; }
+  .launcher i::after { content: "Tancat"; }
+  .launcher button { z-index: 3; }
+
+  /* La cabra, en la teulada */
+  .panel-services::before { content: ""; position: absolute; z-index: 1; right: 9%; bottom: calc(100% - var(--gap) / 2 - 0.35rem); width: 5.4rem; height: 5.2rem; background: url("/app/siurell/cabra.webp") 50% 100% / contain no-repeat; pointer-events: none; }
+
+  /* Una foto clavada en la pared, con su chincheta */
+  .panel-meme .panel-body { display: grid; place-items: center; }
+  .meme { position: relative; display: block; min-height: 0; max-height: 100%; aspect-ratio: 4 / 3; margin: 0; padding: 0.45rem; border-radius: 0.2rem; background: #fffaf0; box-shadow: 0 0.35rem 0.9rem #0006; rotate: -2.5deg; transition: rotate 0.35s var(--spring); }
+  .meme::before { content: ""; position: absolute; top: -0.35rem; left: 50%; width: 1rem; height: 1rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9c8f 0 18%, #c4281c 40%); box-shadow: 0 0.2rem 0.25rem #0006; translate: -50% 0; }
+  .meme:hover { background: #fffaf0; rotate: 1deg; }
+  .meme img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  /* El tiempo. Cuando hace sol, el sol es una ensaimada */
+  .weather { background: #2a78a8; }
+  .weather.grey { background: #5f7480; }
+  .weather.night { background: #26346b; }
+  .weather { box-shadow: var(--shadow); padding: 0.55rem 1rem 0.45rem; }
+  .weather-now .ensaimada { width: 3.4rem; height: 3.4rem; }
+  .weather-now:has(.ensaimada):hover .ensaimada { rotate: 360deg; transition: rotate 1.4s var(--ease); }
+  .weather-now .weather-temp { font-size: 3rem; font-weight: 400; }
+  .weather ul { border-top: 2px dotted #ffffff80; }
+
+  .calendar { padding-top: 1.35rem; }
+  .calendar > header { font-size: 1rem; }
+  .day { border-radius: 50%; }
+  .day.today b { border-radius: 58% 42% 55% 45% / 48% 58% 42% 52%; }
+  .day-card > header { padding: 1.25rem 1.1rem 0; }
+  .day-events { margin-bottom: 0.5rem; }
+  .coming { padding-top: 0.5rem; }
+  .panel-body > .day-card { padding: 0; }
+  .feed { padding-top: 1.6rem; }
+  .note-card { padding-top: 1.2rem; }
+
+  /* Ses bísties */
+  .machine-list { padding: 1.35rem 0 0.4rem; }
+  .machine-list .gauge { --gauge: 3.4rem; }
+  .machine-list li a { gap: 1rem; }
+  .machine-list li + li a { border-top: 2px dotted var(--line); }
+  .machine-list h3 { display: inline; margin-right: 0.5rem; font-weight: 700; }
+  .machine-list .mood { color: var(--accent); font: 400 1.125rem/1.2 var(--brush); }
+  .machine-list li > a > div { display: flex; flex-wrap: wrap; align-items: baseline; }
+  .machine-list .usage { flex-basis: 100%; }
+
+  .toast { border-radius: 1.2rem; }
+  dialog { border-radius: 1.4rem; }
+  .palette > div { border-bottom: 2px dotted var(--line); }
+  dialog.palette:not(.as-grid) > div { padding-top: 0.9rem; }
+}
+@media (prefers-color-scheme: dark) { :root[data-theme="siurell"]:not([data-mode="light"]) { --scene: url("/app/siurell/poble-nit.webp"); } }
+:root[data-theme="siurell"][data-mode="dark"] { --scene: url("/app/siurell/poble-nit.webp"); }
+@keyframes hop { 25% { transform: scale(1.08, 0.9); } 50% { transform: translateY(-1.4rem) scale(0.95, 1.06) rotate(4deg); } 75% { transform: scale(1.05, 0.95); } }
+@keyframes breeze { 30% { rotate: 4deg; } 65% { rotate: -3deg; } }
+/* El menú son paperins: la cuerda va de lado a lado, y el banderín donde se está cuelga más */
+@media (min-width: 45.01rem) {
+  :root[data-theme="siurell"] {
+    .topbar { --flag: 3.1rem; top: 0; align-items: start; justify-content: center; gap: 0.35rem; width: auto; height: 4.4rem; margin: 0; padding: 0; border-radius: 0; background: url("/app/siurell/paperins.svg") 50% 0 / 15rem 2.25rem repeat-x; box-shadow: none; pointer-events: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .topbar::before, .topbar > button::before, .topbar kbd { display: none; }
+    .topbar > :is(a, button) { flex: none; justify-content: center; gap: 0.45rem; width: auto; min-width: 8rem; height: var(--flag); min-height: 0; margin: 0; padding: 0 1rem 0.55rem; border-radius: 0; background: var(--paper); color: var(--on-paper, #fff); font: 400 1.3125rem/1 var(--brush); clip-path: polygon(0 0, 100% 0, 100% 100%, 91.6% calc(100% - 0.55rem), 83.3% 100%, 75% calc(100% - 0.55rem), 66.6% 100%, 58.3% calc(100% - 0.55rem), 50% 100%, 41.6% calc(100% - 0.55rem), 33.3% 100%, 25% calc(100% - 0.55rem), 16.6% 100%, 8.3% calc(100% - 0.55rem), 0 100%); transform-origin: 50% 0; pointer-events: auto; transition: height 0.35s var(--spring); }
+    .topbar > a:nth-of-type(1) { --paper: #c4281c; }
+    .topbar > a:nth-of-type(2) { --paper: #f0b02c; --on-paper: #3b2415; }
+    .topbar > a:nth-of-type(3) { --paper: #1f7a45; }
+    .topbar > a:nth-of-type(4) { --paper: #22689a; }
+    .topbar > a:nth-of-type(5) { --paper: #b83a74; }
+    .topbar > button { --paper: #f6e8cb; --on-paper: #3b2415; min-width: 6.5rem; }
+    .topbar > button::after { content: "Cerca"; }
+    .topbar > :is(a, button):hover { background: var(--paper); animation: breeze 0.7s var(--ease); }
+    .topbar > a[aria-current] { height: 4.1rem; padding-bottom: 0.7rem; font-size: 1.5rem; }
+    .topbar > :is(a, button):focus-visible { outline-offset: -5px; outline-color: currentColor; }
+    .topbar .icon { width: 1.2rem; height: 1.2rem; }
+    .topbar .activity-count { background: #fff; color: #b3161b; }
+    .side { top: 5rem; }
+  }
+}
+@media (min-width: 60rem) { :root[data-theme="siurell"] .choice.side-tabs::before { inset: 0.35rem 0.35rem auto; height: calc((100% - 0.7rem) / var(--n)); } }
+@media (min-width: 64rem) {
+  :root[data-theme="siurell"] {
+    main:has(.start) { max-width: none; padding: 0.7rem clamp(1rem, 2.5vw, 3rem) 0.8rem; }
+    .start { --gap: 1rem; --row: max(1.3rem, (100dvh - 5.1rem) / 24); }
+    .clock { font-size: max(3rem, min(92cqh, 150cqw / var(--chars))); }
+    .panel-clock .panel-body { container-type: size; }
+    .clock { font-size: max(2.6rem, min(68cqh, 150cqw / var(--chars))); }
+    .board-edit.quiet { top: auto; bottom: 0.7rem; right: 31%; background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
+  }
+}
+@media (max-width: 63.99rem) {
+  :root[data-theme="siurell"] {
+    .board > .panel-greeting { grid-column: 1 / -1; }
+    .panel-greeting .greeting { grid-template-rows: auto auto auto; }
+    .figure { grid-template: auto / 7rem minmax(0, 1fr); align-items: center; gap: 1.2rem; margin-top: 0.5rem; }
+    .figure button { order: -1; }
+    .figure .bubble::after { left: -0.9rem; top: 1rem; clip-path: polygon(100% 0, 100% 100%, 0 40%); }
+    .board > .panel-services { margin-top: 3.8rem; }
+    .panel-services::before { bottom: calc(100% - 0.35rem); }
+    .panel-services .panel-body { margin: 0; }
+    .launcher { gap: 0.4rem 0; }
+  }
+}
+@media (max-width: 45rem) {
+  :root[data-theme="siurell"] {
+    .topbar { background: var(--raised); }
+    .topbar a { font-size: 0.9375rem; }
+    .launcher { --leaf: calc(var(--icon) * 0.3); }
+    .board > .panel-clock { grid-column: 1 / -1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-theme="siurell"] .figure button:hover img { rotate: none; } }

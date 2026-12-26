@@ -1,0 +1,2453 @@
+openapi: 3.1.0
+info:
+  title: Siurell API
+  version: 1.0.0
+  description: |
+    Everything the web app can do. curl examples in `docs/api.md`.
+
+    Every route requires a session, except checking it and signing in, and the self-registration ones, which use
+    a machine key. All errors share the same
+    format: `{"error":{"code","message"}}`. `code` is stable and `message` is English text that
+    can be shown as is.
+
+    A request body is JSON with `Content-Type: application/json` and takes at most 16 KiB.
+    An unknown field is a 400 error. Lengths are counted in characters. If the headers are
+    over 16 KiB, the response is a 431 without a body.
+
+    Text is trimmed and doesn't accept line breaks, control characters or invisible
+    characters. In an optional field, empty text is the same as `null`.
+
+    Dates are RFC 3339 in UTC, to the second.
+servers:
+  - url: /api/v1
+security:
+  - sesion: []
+tags:
+  - name: Session
+  - name: Machines
+  - name: Services
+  - name: Self-registration
+  - name: Home
+  - name: Activity
+  - name: GitHub
+  - name: This server
+
+paths:
+  /session:
+    get:
+      tags: [Session]
+      operationId: getSession
+      summary: Check the session
+      description: Returns 200 with or without a session.
+      security: []
+      responses:
+        '200':
+          description: Session status.
+          headers:
+            Set-Cookie:
+              description: |
+                The same cookie with 30 more days. Only sent if the session has gone over a day without
+                being renewed.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /login:
+    post:
+      tags: [Session]
+      operationId: login
+      summary: Sign in
+      description: |
+        Doesn't need the CSRF header. The password is created with `/setup` or `siurell set-password`,
+        not through the API.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: |
+                Session cookie, with `HttpOnly` and `SameSite=Strict`. Lasts 30 days. It has `Secure`
+                only when signing in over HTTPS.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401':
+          description: The password is wrong (`invalid_password`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: The `Origin` header doesn't match `Host` (`forbidden`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '409':
+          description: The password hasn't been created yet (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /logout:
+    post:
+      tags: [Session]
+      operationId: logout
+      summary: Sign out
+      description: Only closes the session of the request.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Signed out. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /setup:
+    post:
+      tags: [Session]
+      operationId: setup
+      summary: Create the first password
+      description: Only works while there is none, and not at all with `SIURELL_SETUP=console`.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
+      responses:
+        '200':
+          description: Signed in.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: There is already a password (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /password:
+    post:
+      tags: [Session]
+      operationId: changePassword
+      summary: Change the password
+      description: Closes all other sessions. The one making the change stays open.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+      responses:
+        '204': { description: Password changed. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: |
+            The current password is wrong or the origin is another one (`forbidden`), or the CSRF header
+            is missing or isn't the session's (`invalid_csrf`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /overview:
+    get:
+      tags: [Services]
+      operationId: getOverview
+      summary: All machines and all services
+      description: This is what the home page loads. Includes archived services.
+      responses:
+        '200':
+          description: Machines and services.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /layout:
+    put:
+      tags: [Services]
+      operationId: arrange
+      summary: Arrange the home page
+      description: The services in order, each with its section. Any left out go back to their usual place.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Layout' } } }
+      responses:
+        '204': { description: Saved. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /uptime:
+    get:
+      tags: [Services]
+      operationId: getUptime
+      summary: Uptime of the services
+      description: Only services with `ttl_seconds`. Being down or giving no signal counts as not working.
+      responses:
+        '200':
+          description: The last 24 hours and the last 30 days.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Uptime' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /hosts:
+    get:
+      tags: [Machines]
+      operationId: listHosts
+      summary: List machines
+      responses:
+        '200':
+          description: All machines.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Host' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [Machines]
+      operationId: createHost
+      summary: Create a machine
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HostCreate' }
+      responses:
+        '201':
+          description: Machine created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Host' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '409':
+          description: There is already a machine with that identifier (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /hosts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Machine identifier.
+        schema: { $ref: '#/components/schemas/Slug' }
+    patch:
+      tags: [Machines]
+      operationId: updateHost
+      summary: Edit a machine
+      description: A field left out keeps its value. The identifier can't be changed.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HostPatch' }
+      responses:
+        '200':
+          description: The machine with the changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Host' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Machines]
+      operationId: deleteHost
+      summary: Delete a machine without services
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Machine deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The machine has services, maybe archived (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /hosts/{id}/machine:
+    get:
+      tags: [Machines]
+      operationId: getMachine
+      summary: Status of a machine
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - name: since
+          in: query
+          description: Seconds since 1970. `recent` only brings what came after.
+          schema: { type: integer }
+      responses:
+        '200':
+          description: The last thing it sent. No data if it never sent anything.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Machine' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /hosts/{id}/history:
+    get:
+      tags: [Machines]
+      operationId: getMachineHistory
+      summary: History of a machine value
+      description: Two weeks of a `MachineReport` field, with the average of each minute.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - name: field
+          in: query
+          required: true
+          description: JSON pointer (RFC 6901) to the value.
+          schema: { type: string, example: /cores/0 }
+        - name: days
+          in: query
+          description: >-
+            Only this many days, in equal steps short enough for a chart. Each point is then the average of its step,
+            with the lowest and the highest.
+          schema: { type: integer, minimum: 1, maximum: 14 }
+      responses:
+        '200':
+          description: Empty if that value was never sent.
+          content: { application/json: { schema: { $ref: '#/components/schemas/History' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /machine:
+    post:
+      tags: [Self-registration]
+      operationId: reportMachine
+      summary: Send the machine status
+      description: The `/agent.sh` script sends it every 10 seconds. After a minute without reports, it isn't online.
+      security: [{ maquina: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MachineReport' } } }
+      responses:
+        '204': { description: Recorded. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/InvalidToken' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services:
+    get:
+      tags: [Services]
+      operationId: listServices
+      summary: List services
+      responses:
+        '200':
+          description: All services, archived included.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Service' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [Services]
+      operationId: createService
+      summary: Create a service
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceCreate' }
+      responses:
+        '201':
+          description: Service created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '409':
+          description: There is already a service with that identifier on that machine (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/ServiceValidation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services/{host}/{id}:
+    parameters:
+      - name: host
+        in: path
+        required: true
+        description: Machine identifier.
+        schema: { $ref: '#/components/schemas/Slug' }
+      - name: id
+        in: path
+        required: true
+        description: Service identifier within the machine.
+        schema: { $ref: '#/components/schemas/Slug' }
+    get:
+      tags: [Services]
+      operationId: getService
+      summary: Get a service
+      responses:
+        '200':
+          description: The service.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/InvalidPath' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+    patch:
+      tags: [Services]
+      operationId: updateService
+      summary: Edit, move or archive a service
+      description: |
+        A field left out keeps its value. `host_id` moves the service to another machine with its
+        preferences, which changes its path. The identifier can't be changed.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServicePatch' }
+      responses:
+        '200':
+          description: The service with the changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '409':
+          description: The target machine already has a service with that identifier (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/ServiceValidation' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Services]
+      operationId: deleteService
+      summary: Delete a service and its preferences
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Service deleted. }
+        '400': { $ref: '#/components/responses/InvalidPath' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services/{host}/{id}/history:
+    get:
+      tags: [Services]
+      operationId: getHistory
+      summary: History of a value
+      description: Two weeks of an `info` field, with at most one sample per minute.
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - name: field
+          in: query
+          required: true
+          description: JSON pointer (RFC 6901) to the value.
+          schema: { type: string, example: /cola }
+      responses:
+        '200':
+          description: Empty if that value was never sent.
+          content: { application/json: { schema: { $ref: '#/components/schemas/History' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services/{host}/{id}/icon:
+    get:
+      tags: [Services]
+      operationId: getIcon
+      summary: Image of a service
+      description: With `?v=` and the current `image` of the service, the browser may keep it.
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The image.
+          content: { image/*: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Services]
+      operationId: uploadIcon
+      summary: Upload an image for a service
+      description: It replaces the one the service sends.
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        description: The file itself, up to 256 KB. Its type is recognized by its content.
+        content: { image/*: { schema: { type: string, format: binary } } }
+      responses:
+        '204': { description: Saved. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: The image is over 256 KB. }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Services]
+      operationId: deleteIcon
+      summary: Remove the image of a service
+      description: Whoever sent it. The service goes back to its catalog icon.
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /icon/{id}:
+    put:
+      tags: [Self-registration]
+      operationId: sendIcon
+      summary: Send a service's image
+      description: |
+        The machine is the one the key belongs to. Once is enough: the dashboard keeps it. If the person
+        uploaded another one by hand, that one stays.
+      security: [{ maquina: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        description: The file itself, up to 256 KB. Its type is recognized by its content.
+        content: { image/*: { schema: { type: string, format: binary } } }
+      responses:
+        '204': { description: Received. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: The image is over 256 KB. }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /register:
+    post:
+      tags: [Self-registration]
+      operationId: register
+      summary: Register or update a service
+      description: |
+        The machine is the one the key belongs to. It can be repeated: it never duplicates. Leaving a field
+        out keeps its value and `null` clears it. Alias, favorite and archived are not touched. Guide at
+        `docs/registration.md`.
+      security: [{ maquina: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Register' }
+      responses:
+        '200':
+          description: Updated.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Registered' } } }
+        '201':
+          description: Created.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Registered' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/InvalidToken' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /heartbeat:
+    post:
+      tags: [Self-registration]
+      operationId: heartbeat
+      summary: Report how a service is doing
+      security: [{ maquina: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: { $ref: '#/components/schemas/Slug' }
+                status: { type: string, enum: [online, degraded, offline], default: online }
+                version: { $ref: '#/components/schemas/Version' }
+                info: { $ref: '#/components/schemas/Info' }
+      responses:
+        '200':
+          description: Recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Registered' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/InvalidToken' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /found:
+    get:
+      tags: [Services]
+      operationId: listFound
+      summary: What is running and isn't in the dashboard
+      responses:
+        '200':
+          description: Includes ignored ones.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Proposal' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [Self-registration]
+      operationId: reportFound
+      summary: Tell what is running
+      description: Everything at once, every minute. The body takes up to 64 KiB.
+      security: [{ maquina: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FoundReport' } } }
+      responses:
+        '200':
+          description: One `id address` line per service whose response time has to be measured.
+          content: { text/plain: { schema: { type: string } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /lookup:
+    post:
+      tags: [Services]
+      operationId: lookup
+      summary: See what is at an address
+      description: The server opens the page and reads its title.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Lookup' } } }
+      responses:
+        '200':
+          description: Fields are null if it could not find out.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Looked' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /import/read:
+    post:
+      tags: [Services]
+      operationId: readImport
+      summary: Read a list of services
+      description: One address per line, or the YAML of Homepage, Dashy or Homer. Nothing is saved.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ImportText' } } }
+      responses:
+        '200':
+          description: What it understood.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Draft' } } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /import:
+    post:
+      tags: [Services]
+      operationId: import
+      summary: Add many services at once
+      description: Each one goes to the machine that has its address, or to `host_id`. Those already here are skipped.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Import' } } }
+      responses:
+        '200':
+          description: How many were added.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ImportDone' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /found/add:
+    post:
+      tags: [Services]
+      operationId: addFound
+      summary: Add something found
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FoundKey' } } }
+      responses:
+        '201':
+          description: Added; the machine will tell whether it is running.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Service' } } }
+        '409':
+          description: There is a service with that name (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /found/ignored:
+    put:
+      tags: [Services]
+      operationId: ignoreFound
+      summary: Stop or resume proposing something found
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/FoundKey' }, { type: object, required: [ignored], properties: { ignored: { type: boolean } } }] } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /latency:
+    post:
+      tags: [Self-registration]
+      operationId: reportLatency
+      summary: Send how long the services take to answer
+      security: [{ maquina: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, description: Milliseconds by service id., additionalProperties: { type: integer, minimum: 0 } } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services/{host}/{id}/latency:
+    get:
+      tags: [Services]
+      operationId: getServiceLatency
+      summary: Response time of a service
+      description: Two weeks, averaged every 5 minutes. Empty if nobody measures it.
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Values such as `23 ms`.
+          content: { application/json: { schema: { $ref: '#/components/schemas/History' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /tokens:
+    get:
+      tags: [Self-registration]
+      operationId: listTokens
+      summary: List machine keys
+      responses:
+        '200':
+          description: Without the keys, which aren't stored.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Token' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [Self-registration]
+      operationId: createToken
+      summary: Create a machine key
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [host_id]
+              properties:
+                host_id: { $ref: '#/components/schemas/Slug' }
+      responses:
+        '201':
+          description: The key comes in `secret`, only this time.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Token' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '408': { $ref: '#/components/responses/Timeout' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /tokens/{id}:
+    delete:
+      tags: [Self-registration]
+      operationId: revokeToken
+      summary: Revoke a key
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /events:
+    get:
+      tags: [Activity]
+      operationId: listEvents
+      summary: Activity
+      description: Up to 200. Problems still open first, then the most recent of the last 90 days.
+      responses:
+        '200':
+          description: Problems and news.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Event' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /repositories:
+    get:
+      tags: [GitHub]
+      operationId: listRepositories
+      summary: List the repositories you follow
+      responses:
+        '200':
+          description: Sorted by name, with the last data read from GitHub.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Repository' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [GitHub]
+      operationId: followRepository
+      summary: Follow a repository
+      description: Public repositories only, up to 20. Its data is read from GitHub before answering.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RepositoryAdd' } } }
+      responses:
+        '201':
+          description: Followed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Repository' } } }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: You already follow it (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: GitHub doesn't answer or its limit has been reached (`github`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /repositories/{owner}/{name}:
+    delete:
+      tags: [GitHub]
+      operationId: unfollowRepository
+      summary: Stop following a repository
+      description: Its history and activity are deleted too.
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /repositories/{owner}/{name}/history:
+    get:
+      tags: [GitHub]
+      operationId: getRepositoryHistory
+      summary: History of a repository value
+      description: Two weeks, one sample per hour.
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - name: field
+          in: query
+          required: true
+          description: JSON pointer (RFC 6901) to a value of `info`.
+          schema: { type: string, example: /Downloads }
+      responses:
+        '200':
+          description: Empty if there is no such value.
+          content: { application/json: { schema: { $ref: '#/components/schemas/History' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /discord:
+    get:
+      tags: [Activity]
+      operationId: getDiscord
+      summary: Check the Discord alerts
+      responses:
+        '200':
+          description: The webhook is never returned.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Discord' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Activity]
+      operationId: setDiscord
+      summary: Turn on Discord alerts
+      description: Only what happens from then on is sent.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DiscordSet' } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Activity]
+      operationId: unsetDiscord
+      summary: Turn off Discord alerts
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Turned off. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /discord/muted:
+    put:
+      tags: [Activity]
+      operationId: muteDiscord
+      summary: Choose what isn't sent to Discord
+      description: The whole list. It still shows under Activity.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DiscordMuted' } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /discord/test:
+    post:
+      tags: [Activity]
+      operationId: testDiscord
+      summary: Send a test alert
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Discord has accepted it. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '502':
+          description: Discord can't be reached or rejects it (`discord`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /today:
+    get:
+      tags: [Home]
+      operationId: getToday
+      summary: Weather
+      description: Read from memory; it asks outside every 15 minutes.
+      responses:
+        '200':
+          description: Empty until a city is chosen.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Today' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /places:
+    get:
+      tags: [Home]
+      operationId: findPlaces
+      summary: Look for a city
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        '200':
+          description: Up to 8.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Place' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '502':
+          description: Open-Meteo doesn't answer (`weather`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /weather:
+    put:
+      tags: [Home]
+      operationId: setWeatherPlace
+      summary: Choose the city for the weather
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Place' } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Home]
+      operationId: unsetWeatherPlace
+      summary: Stop showing the weather
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /holidays:
+    get:
+      tags: [Home]
+      operationId: getHolidaySource
+      summary: Where the holidays in the calendar are from
+      responses:
+        '200':
+          description: Country, region, town and extra calendar.
+          content: { application/json: { schema: { $ref: '#/components/schemas/HolidaySource' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Home]
+      operationId: setHolidaySource
+      summary: Choose the country of the holidays
+      description: What doesn't fit, such as a region of another country, is left out. It reads them before answering.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HolidaySource' } } }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days: { type: integer, description: Holidays found for this year and the next. }
+                  error: { type: [string, 'null'], description: What couldn't be read. It tries again on its own. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /holidays/towns:
+    get:
+      tags: [Home]
+      operationId: getHolidayTowns
+      summary: Towns whose local holidays are known
+      parameters:
+        - { name: region, in: query, required: true, schema: { type: string }, description: "Only `ES-IB` has towns for now." }
+      responses:
+        '200':
+          description: Names of the towns.
+          content: { application/json: { schema: { type: array, items: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { description: The list can't be read right now. }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /preferences:
+    get:
+      tags: [Home]
+      operationId: getPreferences
+      summary: How the web looks
+      responses:
+        '200':
+          description: Theme, colors, formats and panels.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Home]
+      operationId: setPreferences
+      summary: Change how the web looks
+      description: Replaces everything, your own themes too. What's missing goes back to its default. Up to 1 MB.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /wallpaper:
+    get:
+      tags: [Home]
+      operationId: getWallpaper
+      summary: The background picture
+      responses:
+        '200': { description: The image., content: { image/*: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Home]
+      operationId: setWallpaper
+      summary: Upload a background picture
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { image/*: { schema: { type: string, format: binary } } }
+      responses:
+        '204': { description: Saved. }
+        '413': { description: Over 6 MB. }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Home]
+      operationId: removeWallpaper
+      summary: Remove the background picture
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /calendar:
+    get:
+      tags: [Home]
+      operationId: listEvents
+      summary: Events between two dates
+      description: One that repeats comes once per day it happens. Includes the public holidays of the country chosen in Settings.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: integer }, description: Seconds since 1970. }
+        - { name: to, in: query, required: true, schema: { type: integer }, description: Up to 400 days later. }
+      responses:
+        '200':
+          description: By date.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CalendarEvent' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /calendar/events:
+    post:
+      tags: [Home]
+      operationId: addEvent
+      summary: Add an event
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EventDraft' } } }
+      responses:
+        '201': { description: Added. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /calendar/events/{id}:
+    get:
+      tags: [Home]
+      operationId: getEvent
+      summary: One event, ready to edit
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: zone, in: query, schema: { type: string }, description: Time zone for its hours. Its own by default. }
+      responses:
+        '200':
+          description: As it was written.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EventDraft' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Home]
+      operationId: changeEvent
+      summary: Change an event
+      description: If it repeats, all of its days change.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EventDraft' } } }
+      responses:
+        '204': { description: Saved. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+    delete:
+      tags: [Home]
+      operationId: deleteEvent
+      summary: Delete an event with all of its days
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /calendar.ics:
+    get:
+      tags: [Home]
+      operationId: exportCalendar
+      summary: Export the calendar
+      responses:
+        '200':
+          description: An iCalendar file (RFC 5545).
+          content: { text/calendar: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [Home]
+      operationId: importCalendar
+      summary: Import a calendar
+      description: Added to what is there. Events already here are updated, so importing twice repeats nothing.
+      parameters:
+        - { name: zone, in: query, schema: { type: string }, description: For the hours that don't say where they are from. }
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        description: Up to 5 MB.
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        '200':
+          description: Imported.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Imported' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /services/{host}/{id}/open:
+    post:
+      tags: [Services]
+      operationId: countOpen
+      summary: Count that a service was opened
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Counted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /backup:
+    get:
+      tags: [This server]
+      operationId: downloadBackup
+      summary: Download a backup
+      description: A SQLite file with everything but the open sessions. It holds secrets; keep it safe.
+      responses:
+        '200':
+          description: The file.
+          content: { application/vnd.sqlite3: { schema: { type: string, format: binary } } }
+        '409':
+          description: Another copy is being made (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    put:
+      tags: [This server]
+      operationId: restoreBackup
+      summary: Restore a backup
+      description: Checks the file, restarts with it and closes every session.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        '204': { description: Accepted; the dashboard restarts within a second. }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '409':
+          description: Another copy is being made (`conflict`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413':
+          description: Over 2 GB (`too_large`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /system:
+    get:
+      tags: [This server]
+      operationId: getSystem
+      summary: Status of the machine it runs on
+      responses:
+        '200':
+          description: Current readings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SystemStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /components:
+    get:
+      tags: [This server]
+      operationId: getComponents
+      summary: What is installed
+      description: |
+        Installed and latest version of every part. The latest ones are looked up every 12 hours at
+        release-monitoring.org, crates.io and the pages that the list of the image names.
+      responses:
+        '200':
+          description: System first, then the dashboard and its libraries.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Components' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /components/check:
+    post:
+      tags: [This server]
+      operationId: checkComponents
+      summary: Look for new versions now
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '202':
+          description: It has started, or it was already running. `checking` in `/components` says when it ends.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /benchmark/payload:
+    get:
+      tags: [This server]
+      operationId: getBenchmarkPayload
+      summary: Download the browser measures the connection with
+      responses:
+        '200':
+          description: 16 MiB of zeros.
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /benchmark/{test}:
+    post:
+      tags: [This server]
+      operationId: runBenchmark
+      summary: Benchmark the server
+      description: Takes several seconds. Only the fields of the requested test are filled in.
+      parameters:
+        - name: test
+          in: path
+          required: true
+          description: Test to run.
+          schema:
+            type: string
+            enum: [cpu, memory, disk]
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BenchResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Another benchmark is already running (`busy`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+components:
+  securitySchemes:
+    sesion:
+      type: apiKey
+      in: cookie
+      name: dashboard_session
+      description: Returned by `POST /login`.
+    maquina:
+      type: http
+      scheme: bearer
+      description: Machine key. Created in Settings or with `POST /tokens`.
+
+  parameters:
+    Csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: |
+        The session's `csrf_token`. Every request that changes something requires it. If the
+        `Origin` header is also sent, it has to match `Host`.
+      schema: { type: string }
+
+  responses:
+    InvalidPayload:
+      description: |
+        El cuerpo no es JSON, falta `Content-Type`, sobra un campo o un campo no es del tipo esperado
+        (`invalid_payload`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: invalid_payload
+              message: 'The Content-Type: application/json header is missing.'
+    InvalidPath:
+      description: The path isn't valid UTF-8 text (`invalid_payload`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: There is no session or it has expired (`unauthorized`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unauthorized, message: Sign in to continue. }
+    InvalidToken:
+      description: The key is missing, isn't valid or has been revoked (`invalid_token`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: |
+        The CSRF header is missing or isn't the session's (`invalid_csrf`; `GET /session` gives the current one), or
+        the origin is another one (`forbidden`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Doesn't exist (`not_found`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Timeout:
+      description: The body didn't arrive in full within 10 seconds (`timeout`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: The body is over 16 KiB (`too_large`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: too_large, message: The body is over 16 KiB. }
+    Validation:
+      description: The JSON is understood, but a value isn't valid (`validation`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServiceValidation:
+      description: A value isn't valid or the machine doesn't exist (`validation`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: |
+        Too many password attempts (`rate_limited`). 5 every five minutes are allowed from the
+        same address. Getting it right resets the count.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Internal:
+      description: Internal error (`internal`). Details stay in the server's log.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - invalid_payload
+                - unauthorized
+                - invalid_password
+                - forbidden
+                - invalid_csrf
+                - not_found
+                - method_not_allowed
+                - timeout
+                - conflict
+                - busy
+                - too_large
+                - validation
+                - rate_limited
+                - internal
+            message:
+              type: string
+              description: English text that can be shown as is.
+
+    # Piezas comunes
+
+    Slug:
+      type: string
+      pattern: '^[a-z0-9_-]{1,64}$'
+      examples: [radio-store]
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    Url:
+      type: [string, 'null']
+      format: uri
+      maxLength: 2048
+      pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
+      description: Only http or https, without username or password. The server never requests it.
+    Text:
+      type: [string, 'null']
+      maxLength: 500
+    Icon:
+      type: [string, 'null']
+      pattern: '^[a-z0-9_-]{1,64}$'
+      description: Name of an icon from the catalog, which is in `crates/shared/src/icons.rs`. Any other is a 422.
+    Version:
+      type: [string, 'null']
+      maxLength: 100
+      examples: ['1.4.0']
+    Repository:
+      type: [string, 'null']
+      maxLength: 2048
+      description: |
+        GitHub `owner/repository`. Its github.com address is also accepted and
+        stored in the short form.
+      examples: [ejemplo/radio]
+    Alias:
+      type: [string, 'null']
+      maxLength: 100
+      description: Name shown instead of `name`.
+    Tags:
+      type: array
+      description: Stored in lowercase, without empty or repeated ones and in the same order. They don't accept commas.
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 40
+    Timestamp:
+      type: string
+      format: date-time
+      examples: ['2026-01-31T12:00:00Z']
+
+    # Session
+
+    Session:
+      type: object
+      required: [authenticated, needs_setup, csrf_token]
+      properties:
+        authenticated: { type: boolean }
+        needs_setup:
+          type: boolean
+          description: There is no password yet.
+        setup_in_web:
+          type: boolean
+          description: It can be created with `/setup`. Otherwise, with `siurell set-password`.
+        csrf_token:
+          type: [string, 'null']
+          description: Value of the `X-CSRF-Token` header. Only while signed in.
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, format: password }
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current, new]
+      properties:
+        current: { type: string, format: password }
+        new: { type: string, format: password, minLength: 10, maxLength: 256 }
+
+    # Machines
+
+    Host:
+      type: object
+      required: [id, name, address, tags, service_count, machine, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        name: { $ref: '#/components/schemas/Name' }
+        address:
+          $ref: '#/components/schemas/Text'
+          description: Free text, for example an IP or a network name.
+        tags: { $ref: '#/components/schemas/Tags' }
+        service_count:
+          type: integer
+          minimum: 0
+          description: Includes archived services.
+        machine:
+          type: [object, 'null']
+          description: Status summary. `null` if it was never sent.
+          required: [online, cpu, memory, disk]
+          properties:
+            online: { type: boolean }
+            cpu: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+            memory: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+            disk: { type: [integer, 'null'], minimum: 0, maximum: 100, description: The fullest disk. }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    MachineReport:
+      type: object
+      additionalProperties: false
+      required: [cpu, mem_total_kib, mem_used_kib]
+      properties:
+        cpu: { $ref: '#/components/schemas/Percent' }
+        cores: { type: array, maxItems: 256, items: { $ref: '#/components/schemas/Percent' } }
+        mem_total_kib: { type: integer, minimum: 0 }
+        mem_used_kib: { type: integer, minimum: 0 }
+        swap_total_kib: { type: integer, minimum: 0 }
+        swap_used_kib: { type: integer, minimum: 0 }
+        disks:
+          type: array
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            required: [mount, total_kib, used_kib]
+            properties:
+              mount: { type: string }
+              total_kib: { type: integer, minimum: 0 }
+              used_kib: { type: integer, minimum: 0 }
+        temp_c: { type: [number, 'null'] }
+        load: { type: [number, 'null'], description: Average over the last minute. }
+        net_rx: { type: [number, 'null'], description: Bytes per second received. }
+        net_tx: { type: [number, 'null'], description: Bytes per second sent. }
+        uptime_secs: { type: [integer, 'null'], minimum: 0 }
+        hostname: { type: [string, 'null'] }
+        os: { type: [string, 'null'] }
+        cpu_model: { type: [string, 'null'] }
+        kernel: { type: [string, 'null'] }
+        arch: { type: [string, 'null'] }
+        info: { $ref: '#/components/schemas/Info' }
+    Percent: { type: number, minimum: 0, maximum: 100 }
+    Machine:
+      type: object
+      required: [online, at, report, recent]
+      properties:
+        online: { type: boolean }
+        at: { type: [integer, 'null'], description: Seconds since 1970 of the last report. }
+        report:
+          anyOf: [{ $ref: '#/components/schemas/MachineReport' }, { type: 'null' }]
+        recent:
+          type: array
+          description: The last hour. Units as in `MachineReport`.
+          items:
+            type: object
+            required: [at, cpu, cores, mem_used_kib, swap_used_kib, temp_c, load, net_rx, net_tx, disks_used_kib]
+            properties:
+              at: { type: integer }
+              cpu: { $ref: '#/components/schemas/Percent' }
+              cores: { type: array, items: { $ref: '#/components/schemas/Percent' } }
+              mem_used_kib: { type: integer, minimum: 0 }
+              swap_used_kib: { type: integer, minimum: 0 }
+              temp_c: { type: [number, 'null'] }
+              load: { type: [number, 'null'] }
+              net_rx: { type: [number, 'null'], description: Bytes per second. }
+              net_tx: { type: [number, 'null'], description: Bytes per second. }
+              disks_used_kib: { type: array, items: { type: integer, minimum: 0 }, description: In the order of `disks`. }
+    HostCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Slug'
+          description: If left out, it is generated from the name.
+        name: { $ref: '#/components/schemas/Name' }
+        address: { $ref: '#/components/schemas/Text' }
+        tags: { $ref: '#/components/schemas/Tags' }
+    HostPatch:
+      type: object
+      additionalProperties: false
+      description: Only `address` can be cleared with `null`. In the other fields, `null` is the same as leaving them out.
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        address: { $ref: '#/components/schemas/Text' }
+        tags: { $ref: '#/components/schemas/Tags' }
+
+    # Services
+
+    Service:
+      type: object
+      required:
+        - host_id
+        - id
+        - name
+        - url
+        - description
+        - icon
+        - image
+        - version
+        - repository
+        - docs_url
+        - tags
+        - via_tailscale
+        - source
+        - status
+        - last_seen
+        - ttl_seconds
+        - info
+        - info_at
+        - created_at
+        - updated_at
+        - alias
+        - favorite
+        - archived
+        - maintenance
+        - off_home
+        - sort_order
+        - section
+        - card
+      properties:
+        host_id: { $ref: '#/components/schemas/Slug' }
+        id: { $ref: '#/components/schemas/Slug' }
+        name: { $ref: '#/components/schemas/Name' }
+        url: { $ref: '#/components/schemas/Url' }
+        description: { $ref: '#/components/schemas/Text' }
+        icon: { $ref: '#/components/schemas/Icon' }
+        version: { $ref: '#/components/schemas/Version' }
+        repository: { $ref: '#/components/schemas/Repository' }
+        docs_url: { $ref: '#/components/schemas/Url' }
+        tags: { $ref: '#/components/schemas/Tags' }
+        via_tailscale:
+          type: boolean
+          description: It can only be reached from the Tailscale network.
+        image:
+          type: [string, 'null']
+          description: Version of its image, which wins over `icon`. `null` if it has none.
+        source:
+          type: string
+          enum: [manual, api]
+          description: Whether it was added by hand or by self-registration.
+        status:
+          type: string
+          enum: [unknown, online, offline, degraded, stale]
+          description: It is `unknown` without `ttl_seconds`, and `stale` once that time passes without reports.
+        last_seen:
+          type: [string, 'null']
+          format: date-time
+        ttl_seconds: { $ref: '#/components/schemas/Ttl' }
+        info: { $ref: '#/components/schemas/Info' }
+        info_at:
+          type: [string, 'null']
+          format: date-time
+          description: When `info` arrived.
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        alias: { $ref: '#/components/schemas/Alias' }
+        favorite: { type: boolean }
+        archived: { type: boolean }
+        maintenance: { type: boolean }
+        off_home: { type: boolean, description: Never among the most used of the home page. }
+        sort_order: { type: integer, format: int64 }
+        section:
+          type: [string, 'null']
+          maxLength: 40
+          description: Section of the home page. `null` is “Apps” or “Background”, depending on whether it has a page.
+        card:
+          type: [array, 'null']
+          maxItems: 6
+          description: Values its card shows. `null` shows the first ones.
+          items: { $ref: '#/components/schemas/CardField' }
+    Ttl:
+      type: [integer, 'null']
+      minimum: 30
+      maximum: 86400
+      description: Seconds each report from the service is valid.
+    Register:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        name:
+          $ref: '#/components/schemas/Name'
+          description: Required the first time.
+        url: { $ref: '#/components/schemas/Url' }
+        description: { $ref: '#/components/schemas/Text' }
+        icon: { $ref: '#/components/schemas/Icon' }
+        version: { $ref: '#/components/schemas/Version' }
+        repository: { $ref: '#/components/schemas/Repository' }
+        docs_url: { $ref: '#/components/schemas/Url' }
+        tags: { $ref: '#/components/schemas/Tags' }
+        via_tailscale: { type: boolean }
+        ttl_seconds: { $ref: '#/components/schemas/Ttl' }
+        info: { $ref: '#/components/schemas/Info' }
+    Info:
+      type: [object, 'null']
+      additionalProperties: true
+      description: >-
+        Free-form data from the service, with any fields it wants. It replaces the previous one; leaving it out
+        keeps it and `null` deletes it. Up to 8 KB.
+      example: { Matches: 12840, Queue: 312 / 5000, Last match: '2026-12-24T10:00:00Z' }
+    CardField:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, description: As the service sends it in `info`. }
+        below: { type: boolean, default: false, description: The limits warn when going down instead of up. }
+        warn: { type: [number, 'null'], description: From here it turns yellow. }
+        bad: { type: [number, 'null'], description: From here it turns red. }
+    Layout:
+      type: object
+      required: [services]
+      additionalProperties: false
+      properties:
+        services:
+          type: array
+          items:
+            type: object
+            required: [host_id, id]
+            additionalProperties: false
+            properties:
+              host_id: { type: string }
+              id: { type: string }
+              section: { type: [string, 'null'], maxLength: 40 }
+    Uptime:
+      type: object
+      required: [host_id, id, day, month, hours, days]
+      description: From 0 to 1. `null` means it wasn't watched yet.
+      properties:
+        host_id: { type: string }
+        id: { type: string }
+        day: { type: [number, 'null'] }
+        month: { type: [number, 'null'] }
+        hours: { type: array, maxItems: 24, items: { type: [number, 'null'] } }
+        days: { type: array, maxItems: 30, items: { type: [number, 'null'] } }
+        latency: { type: [integer, 'null'], description: Milliseconds it takes to answer now. If only this is known both lists are empty. }
+    History:
+      type: object
+      required: [field, points]
+      properties:
+        field: { type: string, example: /cola }
+        step: { type: integer, description: 'Seconds in each point. Only with `days`.', example: 3600 }
+        points:
+          type: array
+          description: From oldest to newest. Of what repeats, only the beginning and the end.
+          items:
+            type: object
+            required: [at, value]
+            properties:
+              at: { $ref: '#/components/schemas/Timestamp' }
+              value: { type: [string, number, boolean, 'null'] }
+              min: { type: number, description: Only with `days`. }
+              max: { type: number, description: Only with `days`. }
+    Registered:
+      type: object
+      required: [id, host_id, status, created, last_seen]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        host_id: { $ref: '#/components/schemas/Slug' }
+        status: { type: string, enum: [unknown, online, offline, degraded, stale] }
+        created: { type: boolean }
+        last_seen: { type: [string, 'null'], format: date-time }
+    Token:
+      type: object
+      required: [id, host_id, created_at, last_used_at]
+      properties:
+        id: { type: integer }
+        host_id: { $ref: '#/components/schemas/Slug' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        last_used_at:
+          type: [string, 'null']
+          format: date-time
+          description: Updated at most once per hour.
+        secret: { type: string, description: Only when created. }
+    ServiceCreate:
+      type: object
+      additionalProperties: false
+      required: [host_id, name]
+      properties:
+        host_id: { $ref: '#/components/schemas/Slug' }
+        id:
+          $ref: '#/components/schemas/Slug'
+          description: If left out, it is generated from the name. It is unique within its machine.
+        name: { $ref: '#/components/schemas/Name' }
+        url: { $ref: '#/components/schemas/Url' }
+        description: { $ref: '#/components/schemas/Text' }
+        icon: { $ref: '#/components/schemas/Icon' }
+        version: { $ref: '#/components/schemas/Version' }
+        repository: { $ref: '#/components/schemas/Repository' }
+        docs_url: { $ref: '#/components/schemas/Url' }
+        tags: { $ref: '#/components/schemas/Tags' }
+        via_tailscale: { type: boolean, default: false }
+        favorite: { type: boolean, default: false }
+    ServicePatch:
+      type: object
+      additionalProperties: false
+      description: |
+        `null` clears `url`, `description`, `icon`, `version`, `repository`, `docs_url` and `alias`. In the
+        other fields it is the same as leaving them out.
+      properties:
+        host_id:
+          $ref: '#/components/schemas/Slug'
+          description: Moves the service to that machine.
+        name: { $ref: '#/components/schemas/Name' }
+        url: { $ref: '#/components/schemas/Url' }
+        description: { $ref: '#/components/schemas/Text' }
+        icon: { $ref: '#/components/schemas/Icon' }
+        version: { $ref: '#/components/schemas/Version' }
+        repository: { $ref: '#/components/schemas/Repository' }
+        docs_url: { $ref: '#/components/schemas/Url' }
+        tags: { $ref: '#/components/schemas/Tags' }
+        via_tailscale: { type: boolean }
+        alias: { $ref: '#/components/schemas/Alias' }
+        favorite: { type: boolean }
+        archived: { type: boolean }
+        maintenance: { type: boolean }
+        off_home: { type: boolean, description: Never among the most used of the home page. }
+        sort_order: { type: integer, format: int64 }
+        section:
+          type: [string, 'null']
+          maxLength: 40
+          description: Section of the home page. `null` is “Apps” or “Background”, depending on whether it has a page.
+        card:
+          type: [array, 'null']
+          maxItems: 6
+          description: Values its card shows. `null` shows the first ones.
+          items: { $ref: '#/components/schemas/CardField' }
+    Overview:
+      type: object
+      required: [hosts, own_host, services, problems]
+      properties:
+        own_host:
+          type: [string, 'null']
+          description: Which of the machines runs the dashboard.
+        appliance:
+          type: boolean
+          description: It runs inside an image whose contents are known: `SIURELL_COMPONENTS`.
+        problems:
+          type: array
+          description: What is wrong right now.
+          items: { $ref: '#/components/schemas/Event' }
+        hosts:
+          type: array
+          items: { $ref: '#/components/schemas/Host' }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/Service' }
+
+    # Activity and GitHub
+
+    Event:
+      type: object
+      required: [id, kind, host_id, service_id, title, detail, url, started_at, ended_at]
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [service, machine, disk, temperature, memory, release, build] }
+        host_id: { type: [string, 'null'] }
+        service_id: { type: [string, 'null'] }
+        title: { type: string, example: Jellyfin }
+        detail: { type: string, example: No signal }
+        url: { type: [string, 'null'], description: Its page on GitHub. }
+        started_at: { $ref: '#/components/schemas/Timestamp' }
+        ended_at:
+          description: '`null` while it is still happening.'
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+    Link:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string }
+        url: { type: string }
+    Repository:
+      type: object
+      required: [full_name, description, info, release, failing, synced_at, error]
+      properties:
+        full_name: { type: string, example: leptos-rs/leptos }
+        description: { type: [string, 'null'] }
+        info:
+          type: object
+          additionalProperties: true
+          example: { Downloads: 608, Latest release: v1.0.0, Builds: Passing, Issues: 4, Stars: 12 }
+        release: { oneOf: [{ $ref: '#/components/schemas/Link' }, { type: 'null' }] }
+        failing:
+          type: array
+          description: Builds of the default branch that failed the last time.
+          items: { $ref: '#/components/schemas/Link' }
+        synced_at: { $ref: '#/components/schemas/Timestamp' }
+        error: { type: [string, 'null'], description: Why it couldn't be read the last time. }
+    RepositoryAdd:
+      type: object
+      additionalProperties: false
+      required: [repository]
+      properties:
+        repository: { type: string, example: leptos-rs/leptos }
+    Discord:
+      type: object
+      required: [configured, error, muted]
+      properties:
+        configured: { type: boolean }
+        error: { type: [string, 'null'], description: Why the last alert failed. }
+        muted: { $ref: '#/components/schemas/Muted' }
+    Muted:
+      type: array
+      description: What isn't sent.
+      items: { type: string, enum: [service, machine, disk, temperature, memory, release, build] }
+    DiscordMuted:
+      type: object
+      additionalProperties: false
+      required: [muted]
+      properties:
+        muted: { $ref: '#/components/schemas/Muted' }
+    DiscordSet:
+      type: object
+      additionalProperties: false
+      required: [webhook]
+      properties:
+        webhook: { type: string, example: 'https://discord.com/api/webhooks/…/…' }
+
+    # This server
+
+    Components:
+      type: object
+      required: [checked_at, checking, components]
+      properties:
+        checked_at: { type: [integer, 'null'], description: Seconds since 1970. }
+        checking: { type: boolean }
+        components: { type: array, items: { $ref: '#/components/schemas/Component' } }
+
+    Component:
+      type: object
+      required: [id, name, about, group, version, latest, series, url, failed]
+      properties:
+        id: { type: string, examples: [tailscale, crate/axum] }
+        name: { type: string }
+        about: { type: string }
+        group: { type: string, enum: [system, dashboard, library] }
+        version: { type: string, description: The one installed. }
+        latest: { type: [string, 'null'], description: "`null` until it is known." }
+        series:
+          type: [string, 'null']
+          description: Newest one within the installed series. Only for what is published in several series at once, like the kernel.
+        url: { type: [string, 'null'] }
+        failed: { type: boolean, description: "The last lookup failed: `latest` is from before." }
+
+    SystemStatus:
+      type: object
+      required:
+        - hostname
+        - kernel
+        - arch
+        - version
+        - uptime_secs
+        - cpu_percent
+        - cpu_cores
+        - load_1m
+        - cores
+        - temp_c
+        - mem_total_kib
+        - mem_available_kib
+        - app_rss_kib
+        - cache_kib
+        - cache_limit_kib
+        - host_id
+        - data_total_bytes
+        - data_free_bytes
+        - interfaces
+      properties:
+        hostname: { type: string }
+        kernel: { type: string }
+        arch: { type: string }
+        version:
+          type: string
+          description: Dashboard version.
+        uptime_secs: { type: integer, minimum: 0 }
+        cpu_percent: { type: number, minimum: 0, maximum: 100 }
+        cpu_cores: { type: array, items: { $ref: '#/components/schemas/Percent' } }
+        load_1m: { type: number, minimum: 0 }
+        cores: { type: integer, minimum: 1 }
+        temp_c: { type: [number, 'null'] }
+        mem_total_kib: { type: integer, minimum: 0 }
+        mem_available_kib: { type: integer, minimum: 0 }
+        app_rss_kib:
+          type: integer
+          minimum: 0
+          description: Memory used by the dashboard.
+        cache_kib:
+          type: integer
+          minimum: 0
+          description: RAM used by the history of the services.
+        host_id:
+          type: [string, 'null']
+          description: The machine that runs the dashboard, with its history.
+        cache_limit_kib:
+          type: integer
+          minimum: 0
+          description: How far it can grow. Decided at startup, depending on free memory.
+        data_total_bytes: { type: integer, minimum: 0 }
+        data_free_bytes: { type: integer, minimum: 0 }
+        interfaces:
+          type: array
+          items:
+            type: object
+            required: [name, up]
+            properties:
+              name: { type: string }
+              up: { type: boolean }
+    Preferences:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 40 }
+        icon: { type: string, enum: [rider, rider_blue, rider_black, close, farmer, horse] }
+        theme: { type: string, enum: [cupertino, game, mosaic, desktop, paper, brutal, siurell] }
+        own:
+          type: [integer, 'null']
+          description: The id of the theme of your own that is on. `theme` has to be its base.
+        themes: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/OwnTheme' } }
+        siurell: { type: boolean, description: Idò. }
+        mode: { type: string, enum: [auto, light, dark] }
+        accent: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+        wallpaper: { type: [string, 'null'], description: Version of the picture. Ignored when saving. }
+        search: { type: string, enum: [google, duck_duck_go, bing, brave, startpage] }
+        same_tab: { type: boolean }
+        clock_12h: { type: boolean }
+        fahrenheit: { type: boolean }
+        sunday_first: { type: boolean }
+        no_logos: { type: boolean, description: Don't look for the logo of new services on the internet. }
+        panels:
+          type: object
+          description: By theme. A theme that isn't here uses its own panels.
+          additionalProperties: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/Panel' } }
+    OwnTheme:
+      type: object
+      additionalProperties: false
+      required: [name, base]
+      description: A theme made by a person. What it doesn't say comes from its base.
+      properties:
+        id: { type: integer, minimum: 0 }
+        name: { type: string, minLength: 1, maxLength: 40 }
+        base: { type: string, enum: [cupertino, game, mosaic, desktop, paper, brutal, siurell] }
+        style: { type: object, description: Every option is in `docs/themes.md`. }
+        panels:
+          type: [array, 'null']
+          description: Without them, Home is the one of the base.
+          maxItems: 40
+          items: { $ref: '#/components/schemas/Panel' }
+        css: { type: string, maxLength: 32768, description: Your own CSS, added at the end. }
+    Panel:
+      type: object
+      additionalProperties: false
+      required: [id, kind, x, y, w, h]
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [greeting, clock, search, status, services, calendar, agenda, weather, machines, activity, notes, service, meme] }
+        x: { type: integer, minimum: 0, maximum: 23 }
+        y: { type: integer, minimum: 0, maximum: 95 }
+        w: { type: integer, minimum: 3, maximum: 24 }
+        h: { type: integer, minimum: 1, maximum: 96 }
+        setting: { type: string, maxLength: 2000, description: The text of a note, or machine/id of a service. }
+    Place:
+      type: object
+      required: [name, latitude, longitude]
+      properties:
+        name: { type: string }
+        region: { type: string, description: Region and country. }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    HolidaySource:
+      type: object
+      additionalProperties: false
+      properties:
+        country: { type: [string, 'null'], description: ISO 3166-1 code., example: ES }
+        region: { type: [string, 'null'], description: ISO 3166-2 code., example: ES-IB }
+        town: { type: [string, 'null'] }
+        calendar: { type: [string, 'null'], description: Address of an `.ics` calendar with more holidays. }
+    Today:
+      type: object
+      properties:
+        place: { oneOf: [{ $ref: '#/components/schemas/Place' }, { type: 'null' }] }
+        weather: { oneOf: [{ $ref: '#/components/schemas/Weather' }, { type: 'null' }] }
+        weather_error: { type: [string, 'null'] }
+        pending: { type: boolean, description: Something hasn't been read yet; ask again in a few seconds. }
+    Weather:
+      type: object
+      description: Celsius, and dates in seconds since 1970.
+      properties:
+        at: { type: integer }
+        utc_offset: { type: integer, description: Seconds. }
+        now: { $ref: '#/components/schemas/WeatherHour' }
+        feels: { type: number }
+        hours: { type: array, items: { $ref: '#/components/schemas/WeatherHour' } }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              at: { type: integer }
+              code: { type: integer }
+              min: { type: number }
+              max: { type: number }
+              rain: { type: [integer, 'null'] }
+    WeatherHour:
+      type: object
+      properties:
+        at: { type: integer }
+        temp: { type: number }
+        code: { type: integer, description: WMO weather code. }
+        sunny: { type: boolean, description: Whether it is daytime. }
+        rain: { type: [integer, 'null'], description: Chance of rain in percent. }
+    EventDraft:
+      type: object
+      additionalProperties: false
+      required: [title, start, end, zone]
+      properties:
+        title: { type: string }
+        location: { type: [string, 'null'] }
+        all_day: { type: boolean, default: false }
+        start: { type: string, description: '`2026-12-25T21:00`, or `2026-12-25` if it lasts all day.' }
+        end: { type: string, description: The same. If it lasts all day, the last day. }
+        repeat:
+          type: string
+          enum: [never, daily, weekly, monthly, yearly, custom]
+          default: never
+          description: '`custom` is an imported rule; saving it back keeps the rule.'
+        zone: { type: string, examples: [Europe/Oslo] }
+    Imported:
+      type: object
+      properties:
+        added: { type: integer }
+        updated: { type: integer }
+    CalendarEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        location: { type: [string, 'null'] }
+        start: { type: integer, description: 'Seconds since 1970. If it lasts all day, midnight UTC of that date.' }
+        end: { type: integer }
+        all_day: { type: boolean }
+        repeats: { type: boolean }
+        holiday: { type: boolean, description: 'A public holiday: its id is 0 and it cannot be changed. Local ones say where in `location`.' }
+    FoundKey:
+      type: object
+      required: [host_id, key]
+      properties:
+        host_id: { type: string }
+        key: { type: string, example: docker/jellyfin }
+    FoundReport:
+      type: object
+      additionalProperties: false
+      required: [checked, services]
+      properties:
+        checked:
+          type: array
+          description: What could be read. The rest isn't given up as stopped.
+          items: { type: string, enum: [docker, system] }
+        services:
+          type: array
+          maxItems: 150
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, name]
+            properties:
+              kind: { type: string, enum: [docker, system] }
+              name: { type: string }
+              about: { type: string }
+              unhealthy: { type: boolean }
+              scheme: { type: [string, 'null'], description: http or https. }
+              port: { type: [integer, 'null'], minimum: 1, maximum: 65535 }
+              labels:
+                type: object
+                description: From the container's labels, `siurell.name` or `homepage.name` and so on.
+                additionalProperties: false
+                properties:
+                  name: { type: string }
+                  href: { type: string }
+                  description: { type: string }
+                  icon: { type: string }
+                  group: { type: string }
+    Proposal:
+      type: object
+      properties:
+        host_id: { type: string }
+        key: { type: string }
+        kind: { type: string, enum: [docker, system] }
+        name: { type: string }
+        about: { type: string }
+        title: { type: string, description: The name it will be added with. }
+        icon: { type: [string, 'null'], description: Its logo in Dashboard Icons. }
+        url: { type: [string, 'null'] }
+        ignored: { type: boolean }
+    Lookup:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: { type: string, format: uri }
+    Looked:
+      type: object
+      properties:
+        name: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+    ImportText:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 262144 }
+    Draft:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        url: { type: string }
+        description: { type: string }
+        icon: { type: string, description: A name in Dashboard Icons or the address of a picture. }
+        group: { type: string }
+    Import:
+      type: object
+      additionalProperties: false
+      required: [host_id, services]
+      properties:
+        host_id: { type: string }
+        services: { type: array, maxItems: 300, items: { $ref: '#/components/schemas/Draft' } }
+    ImportDone:
+      type: object
+      properties:
+        added: { type: integer }
+        skipped: { type: integer }
+    BenchResult:
+      type: object
+      required:
+        - sha256_one_core_mib_s
+        - sha256_all_cores_mib_s
+        - cpu_mhz
+        - temp_c
+        - memory_copy_mib_s
+        - disk_write_mib_s
+        - disk_read_mib_s
+      properties:
+        sha256_one_core_mib_s: { type: [number, 'null'] }
+        sha256_all_cores_mib_s: { type: [number, 'null'] }
+        cpu_mhz: { type: [integer, 'null'] }
+        temp_c: { type: [number, 'null'] }
+        memory_copy_mib_s: { type: [number, 'null'] }
+        disk_write_mib_s: { type: [number, 'null'] }
+        disk_read_mib_s: { type: [number, 'null'] }

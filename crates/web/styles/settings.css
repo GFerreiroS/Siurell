@@ -1,0 +1,74 @@
+/* Ajustes */
+.settings-section { display: grid; gap: 1.25rem; margin-top: 1.1rem; padding: 1.3rem 1.4rem 1.5rem; border-radius: 1.4rem; background: var(--raised); }
+.settings-section p { margin: 0.4rem 0 0; color: var(--soft); }
+.settings-section .note { margin-top: 0.4rem; }
+.settings-section .form-error { margin-top: 1rem; }
+.settings-section .form-error, .settings-section .invalid .note { color: var(--warn); }
+.settings-section .field:first-of-type { margin-top: 0; }
+.settings-section :is(input, select):not([type="checkbox"]) { background: var(--fill); box-shadow: none; }
+.settings-section .invalid input { box-shadow: inset 0 0 0 1.5px var(--warn); }
+.settings-secret { margin-top: 1.25rem; padding: 1rem; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.settings-secret > div { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin-top: 0.5rem; }
+.settings-secret input { min-width: 0; font-family: var(--mono); }
+.settings-section .settings-secret button { width: auto; }
+.settings-tokens { margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.settings-tokens + .settings-tokens { margin-top: 0; }
+.settings-tokens li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 0.5px solid var(--line); }
+.settings-tokens p { margin: 0; font-size: 0.875rem; }
+.settings-tokens strong { font-weight: 600; }
+.settings-section .settings-tokens button { flex: none; width: auto; }
+.settings-tokens:empty { display: none; }
+.settings-tokens:first-child { margin-top: 0; }
+.settings-tokens:first-child li:first-child { padding-top: 0; border-top: 0; }
+.settings-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-choices legend { margin-bottom: 0.3rem; padding: 0; font-weight: 600; }
+.settings-choices .check + .check { border-top: 0.5px solid var(--line); }
+@media (min-width: 45.01rem) {
+  .settings-section { grid-template-columns: minmax(0, 1fr) minmax(24rem, 1fr); gap: 3rem; }
+}
+@media (max-width: 45rem) {
+  .settings-section button { width: 100%; }
+}
+
+/* Aspecto */
+.settings-section.wide { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.theme-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.theme-option { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: 0.15rem; width: 100%; padding: 0.5rem 0.5rem 0.8rem; border-radius: 1rem; background: none; color: var(--ink); text-align: left; }
+.theme-option:hover { background: var(--fill); }
+.theme-option[aria-pressed="true"] { background: var(--fill); box-shadow: inset 0 0 0 2px var(--accent); }
+.theme-option img { display: block; width: 100%; height: auto; margin-bottom: 0.5rem; border-radius: 0.6rem; }
+.theme-option :is(strong, span) { padding: 0 0.4rem; }
+.theme-option span { color: var(--soft); font-size: 0.875rem; font-weight: 400; line-height: 1.35; }
+.theme-actions { display: flex; flex-wrap: wrap; padding: 0.1rem 0.3rem; }
+.settings-section .theme-actions button { width: auto; min-height: 2.25rem; font-size: 0.875rem; }
+.swatches[hidden] { display: none; }
+.theme-list:empty { display: none; }
+/* Un tema propio, en dibujo */
+.sketch { position: relative; display: grid; grid-template: 12% 20% 1fr / repeat(3, 1fr); gap: 5%; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 0.5rem; padding: 17% 9% 9%; border-radius: 0.6rem; background: var(--a); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; }
+.sketch i { display: block; border-radius: var(--r) !important; background: var(--b); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 16%, transparent); }
+.sketch .sketch-title { grid-column: 1 / 3; width: 55%; background: var(--c); box-shadow: none; }
+.sketch .sketch-icons { grid-column: 1 / -1; background: radial-gradient(circle, var(--d) 42%, #0000 46%) 0 0 / 12.5% 100%; box-shadow: none; }
+.sketch .sketch-menu { position: absolute; inset: 0 0 auto; height: 9%; background: linear-gradient(90deg, var(--d), var(--d)) 8% 50% / 14% 34% no-repeat var(--e); border-radius: 0 !important; }
+.sketch.menu-bottom { padding-block: 9% 17%; }
+.sketch.menu-bottom .sketch-menu { inset: auto 0 0; }
+.sketch:is(.menu-left, .menu-right) { padding-block: 9%; }
+.sketch.menu-left { padding-left: 20%; }
+.sketch.menu-right { padding-right: 20%; }
+.sketch:is(.menu-left, .menu-right) .sketch-menu { width: 12%; height: auto; background: linear-gradient(var(--d), var(--d)) 50% 8% / 60% 8% no-repeat var(--e); }
+.sketch.menu-left .sketch-menu { inset: 0 auto 0 0; }
+.sketch.menu-right .sketch-menu { inset: 0 0 0 auto; }
+.sketch.floating .sketch-menu { margin: 2%; border-radius: 99px !important; }
+.sketch.floating:is(.menu-top, .menu-bottom) .sketch-menu { margin-inline: 25%; }
+.settings-section .fixed-mode { margin: 0; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.25rem; }
+.settings-section .swatches button { width: auto; min-height: 2.25rem; font-size: 0.9375rem; font-weight: 500; }
+.swatches [aria-pressed="true"], .swatch.on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.settings-section .swatches .swatch { position: relative; width: 2.1rem; min-height: 2.1rem; padding: 0; border-radius: 99px; background: var(--swatch); box-shadow: none; cursor: pointer; }
+.settings-section .swatches .swatch.own:not(.on) { background: conic-gradient(#e5484d, #f5a623, #4cb782, #0a7cff, #8e4ec6, #e5484d); }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.icon-options { display: flex; flex-wrap: wrap; align-content: start; gap: 0.9rem; }
+.settings-section .icon-options button { flex: none; width: 4.25rem; height: 4.25rem; min-height: 0; padding: 0; border: 0; border-radius: 0.97rem; background: none; box-shadow: none; }
+.icon-options img { display: block; width: 100%; height: 100%; }
+.settings-section .icon-options [aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 3px; }
+.actions.flat { align-content: start; margin-top: 0; }
+@media (max-width: 45rem) { .theme-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; } }

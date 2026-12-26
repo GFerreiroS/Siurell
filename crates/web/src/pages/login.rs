@@ -1,0 +1,192 @@
+//! Entrada con contraseña. La primera vez se crea aquí, o por consola si así se ha instalado.
+use leptos::{ev::SubmitEvent, html, prelude::*, task::spawn_local, wasm_bindgen::JsCast};
+use siurell_shared::{LoginRequest, MAX_PASSWORD, MIN_PASSWORD, Session, Setup as SetupRequest};
+use web_sys::HtmlInputElement;
+
+use crate::{
+    api::ApiErr,
+    look::{tab_icon, use_look},
+    store::use_store,
+    ui::TextField,
+};
+
+#[component]
+pub fn Login() -> impl IntoView {
+    let store = use_store();
+    let needs_setup = Memo::new(move |_| store.session.with(|s| s.as_ref().is_some_and(|s| s.needs_setup)));
+    view! {
+        <main class="login">
+            <Show when=move || needs_setup.get() fallback=|| view! { <PasswordForm /> }>
+                <Setup />
+            </Show>
+        </main>
+    }
+}
+
+#[component]
+fn PasswordForm() -> impl IntoView {
+    let store = use_store();
+    let password = RwSignal::new(String::new());
+    let error = RwSignal::new(None::<ApiErr>);
+    let busy = RwSignal::new(false);
+    let form = NodeRef::<html::Form>::new();
+
+    // Una contraseña incorrecta se señala en el campo; lo demás no es culpa de lo escrito.
+    let message = move |wrong_password: bool| {
+        error.get().filter(|err| (err.status == 401) == wrong_password).map(|err| err.message)
+    };
+
+    let submit = move |ev: SubmitEvent| {
+        ev.prevent_default();
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        let input =
+            form.get_untracked().and_then(|f| f.query_selector("input[type=password]").ok().flatten());
+        spawn_local(async move {
+            let body = LoginRequest { password: password.get_untracked() };
+            let err = match store.post::<Session>("/login", &body).await {
+                Ok(session) => return store.session.set(Some(session)),
+                Err(err) => err,
+            };
+            let not_configured = err.status == 409;
+            busy.set(false);
+            error.set(Some(err));
+            // Seleccionada, se puede reescribir o volver a enviar con Enter.
+            if let Some(input) = input {
+                input.unchecked_into::<HtmlInputElement>().select();
+            }
+            if not_configured && let Ok(session) = store.get("/session").await {
+                store.session.set(Some(session));
+            }
+        });
+    };
+
+    view! {
+        <img class="login-mark" src=mark() alt="" />
+        <h1>"Siurell"</h1>
+        // aria-live: el lector de pantalla lee «Comprobando…» y los errores al aparecer.
+        <form node_ref=form on:submit=submit aria-live="polite">
+            // Los gestores de contraseñas necesitan un usuario para guardar la clave.
+            <input type="text" name="username" autocomplete="username" value="admin" readonly hidden />
+            <TextField label="Password" value=password kind="password" autocomplete="current-password"
+                error=Signal::derive(move || message(true)) required=true autofocus=true />
+            {move || message(false).map(|text| view! { <p class="form-error">{text}</p> })}
+            <div class="actions">
+                <button disabled=busy>{move || if busy.get() { "Checking…" } else { "Sign in" }}</button>
+            </div>
+        </form>
+    }
+}
+
+/// La primera contraseña.
+#[component]
+fn Setup() -> impl IntoView {
+    let store = use_store();
+    let in_web = store.session.with_untracked(|s| s.as_ref().is_some_and(|s| s.setup_in_web));
+    if in_web { view! { <Create /> }.into_any() } else { view! { <InConsole /> }.into_any() }
+}
+
+#[component]
+fn Create() -> impl IntoView {
+    let store = use_store();
+    let password = RwSignal::new(String::new());
+    let repeat = RwSignal::new(String::new());
+    let tried = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(false);
+    let short = Memo::new(move |_| {
+        let length = password.with(|p| p.chars().count());
+        let problem = match length {
+            _ if !tried.get() => return None,
+            ..MIN_PASSWORD => format!("Use at least {MIN_PASSWORD} characters."),
+            MIN_PASSWORD..=MAX_PASSWORD => return None,
+            _ => format!("Use at most {MAX_PASSWORD} characters."),
+        };
+        Some(problem)
+    });
+    let different = Memo::new(move |_| {
+        (tried.get() && password.get() != repeat.get())
+            .then(|| "The two passwords aren't the same.".to_string())
+    });
+    let submit = move |ev: SubmitEvent| {
+        ev.prevent_default();
+        tried.set(true);
+        error.set(None);
+        if busy.get_untracked()
+            || short.with_untracked(Option::is_some)
+            || different.with_untracked(Option::is_some)
+        {
+            return;
+        }
+        busy.set(true);
+        spawn_local(async move {
+            let body = SetupRequest { password: password.get_untracked() };
+            match store.post::<Session>("/setup", &body).await {
+                Ok(session) => store.session.set(Some(session)),
+                Err(err) => {
+                    busy.set(false);
+                    error.set(Some(err.message));
+                }
+            }
+        });
+    };
+    view! {
+        <img class="login-mark" src=mark() alt="" />
+        <h1>"Welcome to Siurell"</h1>
+        <p>{format!("Choose a password to protect it: {MIN_PASSWORD} characters or more.")}</p>
+        <form novalidate on:submit=submit aria-live="polite">
+            <input type="text" name="username" autocomplete="username" value="admin" readonly hidden />
+            <TextField label="Password" value=password kind="password" autocomplete="new-password"
+                error=short required=true autofocus=true />
+            <TextField label="Repeat it" value=repeat kind="password" autocomplete="new-password"
+                error=different required=true />
+            {move || error.get().map(|text| view! { <p class="form-error">{text}</p> })}
+            <div class="actions">
+                <button disabled=busy>{move || if busy.get() { "Saving…" } else { "Continue" }}</button>
+            </div>
+        </form>
+    }
+}
+
+/// Quien lo ha instalado ha preferido que no se pueda crear desde la web.
+#[component]
+fn InConsole() -> impl IntoView {
+    let store = use_store();
+    let error = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(false);
+    let check = move |_| {
+        busy.set(true);
+        error.set(None);
+        spawn_local(async move {
+            let problem = match store.get::<Session>("/session").await {
+                Ok(session) if session.needs_setup => "There is still no password.".into(),
+                Ok(session) => return store.session.set(Some(session)),
+                Err(err) => err.message,
+            };
+            busy.set(false);
+            error.set(Some(problem));
+        });
+    };
+    view! {
+        <h1>"The password isn't set yet"</h1>
+        <p>"Here it isn't created from the web. On the machine that runs Siurell, run:"</p>
+        <code class="login-command">"siurell set-password"</code>
+        <div aria-live="polite">
+            {move || error.get().map(|text| view! { <p class="form-error">{text}</p> })}
+            <div class="actions">
+                <button disabled=busy on:click=check>
+                    {move || if busy.get() { "Checking…" } else { "I've created it" }}
+                </button>
+            </div>
+        </div>
+    }
+}
+
+/// El icono elegido en este navegador.
+fn mark() -> impl Fn() -> String {
+    let look = use_look();
+    move || tab_icon(look.with(|look| look.icon), look.dark())
+}

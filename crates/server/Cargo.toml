@@ -1,0 +1,38 @@
+[package]
+name = "siurell-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "siurell"
+path = "src/main.rs"
+
+[dependencies]
+siurell-shared.workspace = true
+argon2 = { version = "0.5", features = ["std"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false }
+chrono-tz = { version = "0.10", default-features = false }
+getrandom = "0.3"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
+rrule = "0.14"
+rustix = { version = "1", features = ["fs", "net"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite-bundled"] }
+subtle = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tower-http = { version = "0.7", features = ["fs"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+url = "2"
+yaml-rust2 = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }

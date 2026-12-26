@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/shared", "crates/server", "crates/web"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/GFerreiroS/Siurell"
+
+[workspace.dependencies]
+siurell-shared = { path = "crates/shared" }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: los datos de un servicio se enseñan en el orden en que los envía.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# La web prioriza el tamaño; el servidor, la velocidad
+[profile.web]
+inherits = "release"
+opt-level = "z"

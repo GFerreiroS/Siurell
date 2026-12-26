@@ -1,0 +1,3 @@
+# Leptos: componentes con el tipo borrado. Sin esto el compilador tarda más de 5 minutos en desplegarlos.
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", "erase_components"]

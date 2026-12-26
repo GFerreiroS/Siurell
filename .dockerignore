@@ -1,0 +1,10 @@
+.git
+target
+dist
+.tools
+.claude
+docs/*
+!docs/registration.md
+!docs/openapi.yaml
+scripts
+tests
