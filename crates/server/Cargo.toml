@@ -22,6 +22,7 @@ hmac = "0.13"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["service", "tokio"] }
+ring = "0.17"
 rrule = "0.14"
 rustix = { version = "1", features = ["fs", "net"] }
 serde.workspace = true

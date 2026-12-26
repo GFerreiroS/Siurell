@@ -1,6 +1,8 @@
 <p align="center"><img src="crates/web/app/icons/rider.svg" width="112" alt=""></p>
 <h1 align="center">Siurell</h1>
 <p align="center">A home page for your servers: what runs on them, where it is, and whether you can reach it.</p>
+<p align="center"><b><a href="https://demosiurell.gferreiro.com">Try the demo</a></b><br>
+No password. You get your own copy with made-up machines: change whatever you want, it's deleted when you leave.</p>
 
 ![Siurell with the Cupertino theme](docs/img/cupertino.webp)
 
@@ -64,6 +66,7 @@ you watch. A theme is a small file you can share, and there is room for your own
 
 ![History of a machine](docs/img/machine.webp)
 
+- Sign in with a passkey, or with a password and a code from your phone.
 - Ctrl+K opens anything: services, machines, settings or a web search.
 - Calendar with the public holidays of almost any country, and import and export of `.ics` files.
 - Follow GitHub repositories: releases, issues and failing builds.

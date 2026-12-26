@@ -1,10 +1,14 @@
-//! Verificación en dos pasos y navegadores en los que se ha entrado.
+//! Claves de acceso, verificación en dos pasos y navegadores en los que se ha entrado.
 use leptos::{ev::SubmitEvent, prelude::*, task::spawn_local};
 use qrcodegen::{QrCode, QrCodeEcc};
-use siurell_shared::{OpenSession, RecoveryCodes, Security, Session, TwoStepOff, TwoStepOn, TwoStepSecret};
+use siurell_shared::{
+    NewPasskey, OpenSession, Passkey, PasskeyChallenge, PasskeyStart, RecoveryCodes, Security, Session,
+    TwoStepOff, TwoStepOn, TwoStepSecret,
+};
 
 use super::info::moment;
 use crate::{
+    passkey,
     store::use_store,
     ui::{Modal, TextField, copy},
 };
@@ -23,8 +27,126 @@ pub fn SecuritySections() -> impl IntoView {
     });
     load.run(());
     view! {
+        {(!store.demo()).then(|| view! { <PasskeySection security load /> })}
         <TwoStepSection security load />
         <SessionSection security load />
+    }
+}
+
+#[component]
+fn PasskeySection(security: RwSignal<Option<Security>>, load: Callback<()>) -> impl IntoView {
+    let store = use_store();
+    let adding = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let passkeys =
+        Memo::new(move |_| security.with(|s| s.as_ref().map(|s| s.passkeys.clone())).unwrap_or_default());
+    let password_alone =
+        move || security.with(|s| s.as_ref().is_some_and(|s| !s.two_step && !s.passkeys.is_empty()));
+    let remove = move |id: String| {
+        busy.set(true);
+        spawn_local(async move {
+            match store.delete(&format!("/passkeys/{id}")).await {
+                Ok(()) => store.notify("Removed. Delete it from your password manager too"),
+                Err(err) => store.notify_error(&err),
+            }
+            busy.try_set(false);
+            load.run(());
+        });
+    };
+    let row = move |passkey: Passkey| {
+        let label = format!("Remove the passkey in {}", passkey.name);
+        let when = match &passkey.used_at {
+            Some(at) => format!("Last used {}", moment(js_sys::Date::parse(at))),
+            None => format!("Added {}", moment(js_sys::Date::parse(&passkey.created_at))),
+        };
+        view! {
+            <li>
+                <div><strong>{passkey.name}</strong><p>{when}", at "{passkey.site}</p></div>
+                <button class="quiet" aria-label=label disabled=busy on:click=move |_| remove(passkey.id.clone())>
+                    "Remove"
+                </button>
+            </li>
+        }
+    };
+    view! {
+        <section class="settings-section">
+            <div>
+                <h2>"Passkeys"</h2>
+                <p>
+                    "Get in with your password manager, your fingerprint or your face, without writing the password or \
+                    any code. Nobody can guess them, and they don't work on a fake page."
+                </p>
+            </div>
+            <div>
+                <Show when=move || passkeys.with(|p| !p.is_empty())>
+                    <ul class="settings-tokens" role="list">{move || passkeys.get().into_iter().map(row).collect_view()}</ul>
+                </Show>
+                {if passkey::supported() {
+                    view! {
+                        <div class="actions"><button on:click=move |_| adding.set(true)>"Add a passkey"</button></div>
+                    }.into_any()
+                } else {
+                    view! {
+                        <p class="note">
+                            "To add one, open Siurell through https and with a name, such as https://home.example.com. \
+                            Browsers don't allow them otherwise."
+                        </p>
+                    }.into_any()
+                }}
+                <Show when=password_alone>
+                    <p class="note">"The password still works by itself. With two-step sign-in, it won't be enough."</p>
+                </Show>
+            </div>
+            <Modal open=adding title="Add a passkey"><AddPasskey open=adding load /></Modal>
+        </section>
+    }
+}
+
+#[component]
+fn AddPasskey(open: RwSignal<bool>, load: Callback<()>) -> impl IntoView {
+    let store = use_store();
+    let password = RwSignal::new(String::new());
+    let error = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(false);
+    let submit = move |ev: SubmitEvent| {
+        ev.prevent_default();
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        let body = PasskeyStart { password: password.get_untracked() };
+        spawn_local(async move {
+            let result = async {
+                let start = store
+                    .post::<PasskeyChallenge>("/passkeys/new", &body)
+                    .await
+                    .map_err(|err| err.message)?;
+                let new: NewPasskey = passkey::create(&start).await?;
+                store.post::<()>("/passkeys", &new).await.map_err(|err| err.message)
+            };
+            let result = result.await;
+            busy.try_set(false);
+            match result {
+                Ok(()) => {
+                    open.try_set(false);
+                    store.notify("Passkey added");
+                    load.run(());
+                }
+                Err(message) => drop(error.try_set(Some(message))),
+            }
+        });
+    };
+    view! {
+        <form novalidate on:submit=submit>
+            <p>"Then your browser or your password manager will ask where to keep it."</p>
+            <TextField label="Your Siurell password" value=password kind="password" autocomplete="current-password" required=true autofocus=true />
+            {move || error.get().map(|text| view! { <p class="form-error" role="alert">{text}</p> })}
+            <div class="actions">
+                <button disabled=busy>{move || if busy.get() { "Waiting…" } else { "Continue" }}</button>
+                <button type="button" class="quiet" on:click=move |_| open.set(false)>"Cancel"</button>
+            </div>
+        </form>
     }
 }
 

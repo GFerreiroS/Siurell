@@ -385,6 +385,12 @@ envia POST /api/v1/login "$(jq -nc --arg password "$clave2" '{$password}')"
 responde 'Apagarla por consola' 200
 admin GET /security
 es 'Se ve dónde se ha entrado' 'false 1 127.0.0.1' "$(jq -r '"\(.two_step) \([.sessions[] | select(.current)] | length) \(.sessions[0].address)"' "$tmp/cuerpo")"
+admin POST /passkeys/new '{"password":"no es esta"}'
+responde 'Para añadir una clave de acceso hace falta la contraseña' '403 forbidden'
+admin POST /passkeys/new "$(jq -nc --arg password "$clave2" '{$password}')"
+responde 'Con ella, da un reto' 200
+envia POST /api/v1/login/passkey '{"id":"YQ","client_data":"e30","authenticator_data":"YQ","signature":"YQ"}'
+responde 'Una clave inventada no entra' '401 invalid_passkey'
 jar=$tmp/b csrf=$csrf_b
 
 seccion 'Salir'

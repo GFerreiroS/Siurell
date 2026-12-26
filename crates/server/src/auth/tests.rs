@@ -404,3 +404,150 @@ async fn se_ven_y_se_cierran_las_sesiones() {
     assert_eq!(call("DELETE", "/sessions").await.status(), StatusCode::NO_CONTENT);
     assert!(list().await.iter().all(|s| s.current));
 }
+
+/// Un gestor de contraseñas con una clave de acceso.
+struct Vault {
+    key: ring::signature::EcdsaKeyPair,
+    site: &'static str,
+    flags: u8,
+    counter: u32,
+}
+
+const SITE: &str = "casa.example.com";
+const ORIGIN: &str = "https://casa.example.com";
+
+impl Vault {
+    fn new() -> Self {
+        let (kind, rng) = (&ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING, ring::rand::SystemRandom::new());
+        let pkcs8 = ring::signature::EcdsaKeyPair::generate_pkcs8(kind, &rng).unwrap();
+        let key = ring::signature::EcdsaKeyPair::from_pkcs8(kind, pkcs8.as_ref(), &rng).unwrap();
+        Self { key, site: SITE, flags: 1 | 4, counter: 0 }
+    }
+
+    fn client(kind: &str, challenge: &str, origin: &str) -> String {
+        json!({"type": kind, "challenge": challenge, "origin": origin, "crossOrigin": false}).to_string()
+    }
+
+    fn data(&self, flags: u8) -> Vec<u8> {
+        [&Sha256::digest(self.site)[..], &[self.flags | flags], &self.counter.to_be_bytes()].concat()
+    }
+
+    fn create(&self, challenge: &str, origin: &str) -> Value {
+        use ring::signature::KeyPair;
+        let prefix = [
+            0x30, 0x59, 0x30, 0x13, 6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1, 6, 8, 0x2a, 0x86, 0x48, 0xce,
+            0x3d, 3, 1, 7, 3, 0x42, 0,
+        ];
+        let data = [&self.data(64)[..], &[0; 16], &[0, 4], b"id-1"].concat();
+        json!({
+            "id": encode("id-1"),
+            "client_data": encode(Self::client("webauthn.create", challenge, origin)),
+            "authenticator_data": encode(data),
+            "public_key": encode([&prefix, self.key.public_key().as_ref()].concat()),
+            "algorithm": -7,
+        })
+    }
+
+    fn sign(&self, challenge: &str, origin: &str) -> Value {
+        let (client, data) = (Self::client("webauthn.get", challenge, origin), self.data(0));
+        let message = [&data[..], &Sha256::digest(&client)].concat();
+        let signature = self.key.sign(&ring::rand::SystemRandom::new(), &message).unwrap();
+        json!({
+            "id": encode("id-1"),
+            "client_data": encode(client),
+            "authenticator_data": encode(data),
+            "signature": encode(signature),
+        })
+    }
+}
+
+fn encode(bytes: impl AsRef<[u8]>) -> String {
+    BASE64_URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn passkey_challenge() -> String {
+    passkeys::challenge(Purpose::SignIn).unwrap()
+}
+
+/// Con la contraseña puesta, una sesión abierta y una clave de acceso guardada.
+async fn app_with_passkey() -> (TestApp, Vault, String, String) {
+    let app = app_with_password().await;
+    let (cookie, csrf) = test_session(&app.db).await;
+    let vault = Vault::new();
+    let headers = [("cookie", &*cookie), (CSRF_HEADER, &*csrf), ("host", SITE), ("origin", ORIGIN)];
+    let post = async |path, body| post_from(&app, [127, 0, 0, 1], path, &headers, body).await;
+    let res = post("/passkeys/new", json!({"password": "otra cosa"})).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    let res = post("/passkeys/new", json!({"password": PASSWORD})).await;
+    let start: PasskeyChallenge = json_body(res).await;
+    // Un reto de entrar no vale para añadir, ni otra página.
+    for new in [
+        vault.create(&passkey_challenge(), ORIGIN),
+        vault.create(&start.challenge, "https://otra.example.com"),
+        Vault { site: "otra.example.com", ..Vault::new() }.create(&start.challenge, ORIGIN),
+    ] {
+        assert_eq!(post("/passkeys", new).await.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let res = post("/passkeys/new", json!({"password": PASSWORD})).await;
+    let start: PasskeyChallenge = json_body(res).await;
+    assert_eq!(post("/passkeys", vault.create(&start.challenge, ORIGIN)).await.status(), StatusCode::CREATED);
+    (app, vault, cookie, csrf)
+}
+
+async fn enter(app: &TestApp, proof: Value) -> StatusCode {
+    let headers = [("host", SITE), ("origin", ORIGIN)];
+    post_from(app, [127, 0, 0, 1], "/login/passkey", &headers, proof).await.status()
+}
+
+#[tokio::test]
+async fn se_entra_con_una_clave_de_acceso() {
+    let (app, vault, ..) = app_with_passkey().await;
+    // Con la verificación en dos pasos no pide nada más.
+    let secret = two_step::new_secret().unwrap();
+    two_step::turn_on(&app.db, &secret, &two_step::current_code(&secret, 0)).await.unwrap().unwrap();
+
+    let proof = vault.sign(&passkey_challenge(), ORIGIN);
+    assert_eq!(enter(&app, proof.clone()).await, StatusCode::OK);
+    assert_eq!(enter(&app, proof).await, StatusCode::UNAUTHORIZED, "la misma firma no vale dos veces");
+
+    let other_site = vault.sign(&passkey_challenge(), "https://otra.example.com");
+    assert_eq!(enter(&app, other_site).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(enter(&app, Vault::new().sign(&passkey_challenge(), ORIGIN)).await, StatusCode::UNAUTHORIZED);
+    let mut changed = vault.sign(&passkey_challenge(), ORIGIN);
+    changed["authenticator_data"] = json!(encode(Vault { counter: 9, ..Vault::new() }.data(0)));
+    assert_eq!(enter(&app, changed).await, StatusCode::UNAUTHORIZED);
+    let unknown = Vault { flags: 1, ..vault };
+    let without_check = unknown.sign(&passkey_challenge(), ORIGIN);
+    assert_eq!(enter(&app, without_check).await, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn el_contador_de_una_clave_no_va_hacia_atras() {
+    let (app, mut vault, ..) = app_with_passkey().await;
+    for (counter, status) in [(5, 200), (5, 401), (4, 401), (0, 401), (6, 200)] {
+        vault.counter = counter;
+        assert_eq!(enter(&app, vault.sign(&passkey_challenge(), ORIGIN)).await.as_u16(), status, "{counter}");
+    }
+}
+
+#[tokio::test]
+async fn la_clave_de_acceso_solo_se_ofrece_en_su_dominio_y_se_puede_quitar() {
+    let (app, vault, cookie, csrf) = app_with_passkey().await;
+    let offered = async |host: &str| {
+        let req = Request::get("/api/v1/session").header("host", host).body(Body::empty()).unwrap();
+        json_body::<Session>(app.router.clone().oneshot(req).await.unwrap()).await.passkeys
+    };
+    assert!(offered(SITE).await && offered("casa.example.com:443").await);
+    assert!(!offered("192.168.1.2:8080").await);
+
+    let id = encode("id-1");
+    let mut req = Request::delete(format!("/api/v1/passkeys/{id}"))
+        .header("cookie", &cookie)
+        .header(CSRF_HEADER, &csrf)
+        .body(Body::empty())
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40000))));
+    assert_eq!(app.router.clone().oneshot(req).await.unwrap().status(), StatusCode::NO_CONTENT);
+    assert_eq!(enter(&app, vault.sign(&passkey_challenge(), ORIGIN)).await, StatusCode::UNAUTHORIZED);
+    assert!(!offered(SITE).await);
+}

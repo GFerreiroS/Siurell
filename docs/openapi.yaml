@@ -103,6 +103,48 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /login/passkey:
+    get:
+      tags: [Session]
+      operationId: newPasskeyChallenge
+      summary: Get a challenge to sign in with a passkey
+      security: []
+      responses:
+        '200':
+          description: The challenge for `navigator.credentials.get`. It lasts five minutes and works once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasskeyChallenge' }
+    post:
+      tags: [Session]
+      operationId: loginWithPasskey
+      summary: Sign in with a passkey
+      description: It doesn't ask for the password or the two-step code. The passkey must have checked the person.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasskeyProof' }
+      responses:
+        '200':
+          description: Signed in, with the same cookie as `/login`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/InvalidPayload' }
+        '401':
+          description: The passkey isn't known at this address, or its signature isn't valid (`invalid_passkey`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: The `Origin` header doesn't match `Host` (`forbidden`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Validation' }
+
   /logout:
     post:
       tags: [Session]
@@ -203,6 +245,69 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '204': { description: Signed out. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /passkeys/new:
+    post:
+      tags: [Session]
+      operationId: startPasskey
+      summary: Get a challenge to add a passkey
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties: { password: { type: string, format: password } }
+      responses:
+        '200':
+          description: The challenge for `navigator.credentials.create`. It lasts five minutes and works once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasskeyChallenge' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /passkeys:
+    post:
+      tags: [Session]
+      operationId: addPasskey
+      summary: Add a passkey
+      description: It only works at the address of the page that created it.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPasskey' }
+      responses:
+        '201': { description: Added. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: It was already there, or there are 20 (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /passkeys/{id}:
+    delete:
+      tags: [Session]
+      operationId: removePasskey
+      summary: Remove a passkey
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -1908,6 +2013,7 @@ components:
         csrf_token:
           type: [string, 'null']
           description: Value of the `X-CSRF-Token` header. Only while signed in.
+        passkeys: { type: boolean, description: There is a passkey for the address of this request. }
     LoginRequest:
       type: object
       additionalProperties: false
@@ -1917,10 +2023,21 @@ components:
         code: { type: string, description: 'With two-step sign-in: the code of the authenticator app, or a recovery code.' }
     Security:
       type: object
-      required: [two_step, codes_left, sessions]
+      required: [two_step, codes_left, passkeys, sessions]
       properties:
         two_step: { type: boolean }
         codes_left: { type: integer, description: Recovery codes that haven't been used. }
+        passkeys:
+          type: array
+          items:
+            type: object
+            required: [id, name, site, created_at]
+            properties:
+              id: { type: string }
+              name: { type: string, description: 'Where it is kept, or the browser that added it.', examples: [Bitwarden] }
+              site: { type: string, description: The only address where it works. }
+              created_at: { type: string, format: date-time }
+              used_at: { type: [string, 'null'], format: date-time }
         sessions:
           type: array
           items:
@@ -1933,6 +2050,33 @@ components:
               browser: { type: [string, 'null'], examples: [Firefox on Android] }
               created_at: { type: string, format: date-time }
               seen_at: { type: [string, 'null'], format: date-time }
+    PasskeyChallenge:
+      type: object
+      required: [challenge]
+      properties:
+        challenge: { type: string, description: In base64url. }
+        known: { type: array, items: { type: string }, description: 'When adding: the ones that already exist.' }
+    NewPasskey:
+      type: object
+      description: What `navigator.credentials.create` returns, in base64url.
+      additionalProperties: false
+      required: [id, client_data, authenticator_data, public_key, algorithm]
+      properties:
+        id: { type: string }
+        client_data: { type: string }
+        authenticator_data: { type: string }
+        public_key: { type: string, description: In DER. }
+        algorithm: { type: integer, enum: [-7, -8, -257] }
+    PasskeyProof:
+      type: object
+      description: What `navigator.credentials.get` returns, in base64url.
+      additionalProperties: false
+      required: [id, client_data, authenticator_data, signature]
+      properties:
+        id: { type: string }
+        client_data: { type: string }
+        authenticator_data: { type: string }
+        signature: { type: string }
     TwoStepOn:
       type: object
       additionalProperties: false

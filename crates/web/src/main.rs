@@ -7,6 +7,7 @@ mod menu;
 mod motion;
 mod pages;
 mod palette;
+mod passkey;
 mod reach;
 mod siurell;
 mod store;

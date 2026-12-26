@@ -1,11 +1,14 @@
 //! Entrada con contraseña. La primera vez se crea aquí, o por consola si así se ha instalado.
 use leptos::{ev::SubmitEvent, html, prelude::*, task::spawn_local, wasm_bindgen::JsCast};
-use siurell_shared::{LoginRequest, MAX_PASSWORD, MIN_PASSWORD, Session, Setup as SetupRequest};
+use siurell_shared::{
+    LoginRequest, MAX_PASSWORD, MIN_PASSWORD, PasskeyChallenge, Session, Setup as SetupRequest,
+};
 use web_sys::HtmlInputElement;
 
 use crate::{
     api::ApiErr,
     look::{tab_icon, use_look},
+    passkey,
     store::use_store,
     ui::TextField,
 };
@@ -77,6 +80,32 @@ fn PasswordForm() -> impl IntoView {
         });
     };
 
+    // Solo se ofrece si hay alguna para esta dirección.
+    let has_passkey =
+        passkey::supported() && store.session.with_untracked(|s| s.as_ref().is_some_and(|s| s.passkeys));
+    let use_passkey = move |_| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        spawn_local(async move {
+            let result = async {
+                let start = store.get::<PasskeyChallenge>("/login/passkey").await?;
+                let own = |message| ApiErr { status: 0, code: String::new(), message };
+                let proof = passkey::sign(&start).await.map_err(own)?;
+                store.post::<Session>("/login/passkey", &proof).await
+            };
+            match result.await {
+                Ok(session) => store.session.set(Some(session)),
+                Err(err) => {
+                    busy.set(false);
+                    error.set(Some(err));
+                }
+            }
+        });
+    };
+
     view! {
         <img class="login-mark" src=mark() alt="" />
         <h1>"Siurell"</h1>
@@ -94,6 +123,9 @@ fn PasswordForm() -> impl IntoView {
             {move || message("").map(|text| view! { <p class="form-error">{text}</p> })}
             <div class="actions">
                 <button disabled=busy>{move || if busy.get() { "Checking…" } else { "Sign in" }}</button>
+                {has_passkey.then(|| view! {
+                    <button type="button" class="quiet" disabled=busy on:click=use_passkey>"Use a passkey"</button>
+                })}
             </div>
         </form>
     }

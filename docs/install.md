@@ -153,8 +153,11 @@ the database is three files that go together.
 
 ## Protecting the sign-in
 
-- **Two-step sign-in**, in **Settings, Access**: besides the password, a code from an app on your phone. Turn it on if
-  Siurell can be reached from the internet. It gives you eight recovery codes for when you don't have the phone.
+- **Passkeys**, in **Settings, Access**: get in with your fingerprint, your face or a password manager such as Bitwarden,
+  without the password or a code. Browsers only allow them on `https` and with a name, not an IP address, and each one
+  works only at the address where you added it.
+- **Two-step sign-in**, in the same place: besides the password, a code from an app on your phone. Turn it on if Siurell
+  can be reached from the internet, also if you use passkeys: the password still works. It gives you eight recovery codes for when you don't have the phone.
 - **Failed attempts**: every 5 in a row you have to wait longer, from 5 minutes to a day. Someone trying passwords
   doesn't lock you out: the browsers where you've already signed in have their own attempts.
 - **Where you're signed in**: the list of browsers, to sign out any of them.

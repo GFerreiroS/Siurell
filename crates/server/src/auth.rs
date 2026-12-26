@@ -1,5 +1,6 @@
 //! Sesión del administrador único: contraseña, cookie, CSRF y límite de intentos.
 mod limiter;
+mod passkeys;
 #[cfg(test)]
 mod tests;
 mod two_step;
@@ -25,8 +26,9 @@ use axum::{
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 use siurell_shared::{
-    CSRF_HEADER, LoginRequest, MAX_PASSWORD, MIN_PASSWORD, OpenSession, PasswordChange, RecoveryCodes,
-    Security, Session, Setup, TwoStepOff, TwoStepOn, TwoStepSecret, browser_name, easy_password,
+    CSRF_HEADER, LoginRequest, MAX_PASSWORD, MIN_PASSWORD, NewPasskey, OpenSession, PasskeyChallenge,
+    PasskeyProof, PasskeyStart, PasswordChange, RecoveryCodes, Security, Session, Setup, TwoStepOff,
+    TwoStepOn, TwoStepSecret, browser_name, easy_password,
 };
 use subtle::ConstantTimeEq;
 use tokio::{sync::Semaphore, task};
@@ -38,6 +40,7 @@ use crate::{
     error::{ApiError, ApiJson, ApiResult},
 };
 use limiter::{Limiter, Who};
+use passkeys::Purpose;
 pub use two_step::turn_off as two_step_off;
 
 const COOKIE: &str = "dashboard_session";
@@ -70,11 +73,15 @@ pub fn routes() -> Router<AppState> {
         .route("/session", get(session))
         .route("/setup", post(setup))
         .route("/login", post(login))
+        .route("/login/passkey", get(passkey_challenge).post(passkey_login))
         .route("/logout", post(logout))
         .route("/password", post(change_password))
         .route("/security", get(security))
         .route("/sessions", delete(close_others))
         .route("/sessions/{id}", delete(close_session))
+        .route("/passkeys/new", post(new_passkey))
+        .route("/passkeys", post(add_passkey))
+        .route("/passkeys/{id}", delete(remove_passkey))
         .route("/two-step", get(two_step_secret).put(two_step_on))
         .route("/two-step/off", post(two_step_disable))
         .layer(Extension(Arc::new(Limiter::default())))
@@ -150,6 +157,7 @@ async fn session(
         needs_setup,
         setup_in_web: needs_setup && setup_in_web(),
         csrf_token: active.map(|s| s.csrf_token),
+        passkeys: !demo::on() && passkeys::any_for(&state.db, &hosts(&headers).collect::<Vec<_>>()).await?,
         demo: demo::on(),
     };
     Ok((cookie, Json(session)))
@@ -210,14 +218,80 @@ async fn login(
         }
     }
     limiter.clear(&who);
-    let (token, csrf) = create_session(&state.db, &hash, &client).await?;
+    Ok(enter(&state.db, &hash, &client, &who, "").await?)
+}
+
+/// Todo lo que se ha pedido es correcto: abre la sesión y avisa si es la primera vez en ese navegador.
+async fn enter(
+    db: &Db,
+    hash: &str,
+    client: &Client,
+    who: &Who,
+    how: &str,
+) -> ApiResult<impl IntoResponse + use<>> {
+    let (token, csrf) = create_session(db, hash, client).await?;
     if matches!(who, Who::Stranger(_)) {
-        let from = format!("{}, from {}", browser_name(&client.agent), client.ip);
-        tell(&state.db, "", "New sign-in", &from).await?;
+        let from = format!("{}, from {}{how}", browser_name(&client.agent), client.ip);
+        tell(db, "", "New sign-in", &from).await?;
     }
-    let device = remember_device(&state.db, &client).await?;
+    let device = remember_device(db, client).await?;
     let session = Session { authenticated: true, csrf_token: Some(csrf), ..Session::default() };
     Ok((AppendHeaders([client.cookie(COOKIE, &token, COOKIE_MAX_AGE), device]), Json(session)))
+}
+
+async fn passkey_challenge() -> ApiResult<Json<PasskeyChallenge>> {
+    Ok(Json(PasskeyChallenge { challenge: passkeys::challenge(Purpose::SignIn)?, known: Vec::new() }))
+}
+
+/// Sin contraseña ni código: la clave ya comprueba el dispositivo y a la persona. No cuenta intentos porque una firma
+/// no se puede adivinar; así también se entra mientras alguien los está gastando.
+async fn passkey_login(
+    State(state): State<AppState>,
+    client: Client,
+    headers: HeaderMap,
+    ApiJson(body): ApiJson<PasskeyProof>,
+) -> response::Result<impl IntoResponse> {
+    check_origin(&headers)?;
+    let hash = password_hash(&state.db).await?.ok_or_else(ApiError::unauthorized)?;
+    let name = passkeys::check(&state.db, &body, origin(&headers)).await?;
+    let who = who(&state.db, &client).await?;
+    Ok(enter(&state.db, &hash, &client, &who, &format!(", with the passkey in {name}")).await?)
+}
+
+/// Pide la contraseña: quien se encuentre el navegador abierto no puede dejarse una entrada.
+async fn new_passkey(
+    active: ActiveSession,
+    State(state): State<AppState>,
+    Extension(limiter): Extension<Arc<Limiter>>,
+    client: Client,
+    ApiJson(body): ApiJson<PasskeyStart>,
+) -> response::Result<Json<PasskeyChallenge>> {
+    let who = check_current(&state.db, &limiter, &client, body.password).await?;
+    limiter.clear(&who);
+    let known = passkeys::list(&state.db).await?.into_iter().map(|passkey| passkey.id).collect();
+    Ok(Json(PasskeyChallenge { challenge: passkeys::challenge(Purpose::Add(&active.token_hash))?, known }))
+}
+
+async fn add_passkey(
+    active: ActiveSession,
+    State(state): State<AppState>,
+    client: Client,
+    headers: HeaderMap,
+    ApiJson(body): ApiJson<NewPasskey>,
+) -> ApiResult<StatusCode> {
+    let browser = browser_name(&client.agent);
+    let name = passkeys::add(&state.db, &body, &active.token_hash, origin(&headers), &browser).await?;
+    tell(&state.db, "", "Passkey added", &format!("In {name}, from {}", client.ip)).await?;
+    Ok(StatusCode::CREATED)
+}
+
+async fn remove_passkey(
+    _: Admin,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    passkeys::remove(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn logout(
@@ -251,6 +325,7 @@ async fn security(active: ActiveSession, State(state): State<AppState>) -> ApiRe
     Ok(Json(Security {
         two_step: two_step::active(&state.db).await?,
         codes_left: two_step::codes_left(&state.db).await?,
+        passkeys: passkeys::list(&state.db).await?,
         sessions: sessions.collect(),
     }))
 }
@@ -519,19 +594,25 @@ async fn create_session(db: &Db, hash: &str, client: &Client) -> ApiResult<(Stri
     Ok((token, csrf))
 }
 
+fn origin(headers: &HeaderMap) -> Option<&str> {
+    headers.get(header::ORIGIN)?.to_str().ok()
+}
+
+/// Los nombres por los que se ha llegado. Un proxy puede cambiar `Host`. Otra página no puede inventarse
+/// `X-Forwarded-Host`: no es una cabecera que el navegador deje mandar sin permiso.
+fn hosts(headers: &HeaderMap) -> impl Iterator<Item = &str> {
+    let names = [header::HOST.as_str(), "x-forwarded-host"];
+    names.into_iter().filter_map(|name| headers.get(name)?.to_str().ok())
+}
+
 /// El navegador manda en `Origin` el host y el puerto igual que en `Host`. No se compara el
 /// esquema: detrás de Serve es https, pero aquí la petición llega por http.
 fn check_origin(headers: &HeaderMap) -> ApiResult<()> {
-    let Some(origin) = headers.get(header::ORIGIN) else {
+    if !headers.contains_key(header::ORIGIN) {
         return Ok(());
-    };
-    let origin = origin.to_str().ok().and_then(|origin| Some(origin.split_once("://")?.1));
-    // Un proxy puede cambiar `Host`. Otra página no puede inventarse `X-Forwarded-Host`: no es una cabecera
-    // que el navegador deje mandar sin permiso.
-    let mut hosts =
-        [header::HOST.as_str(), "x-forwarded-host"].into_iter().filter_map(|name| headers.get(name));
-    match origin {
-        Some(origin) if hosts.any(|host| origin.as_bytes().eq_ignore_ascii_case(host.as_bytes())) => Ok(()),
+    }
+    match origin(headers).and_then(|origin| Some(origin.split_once("://")?.1)) {
+        Some(origin) if hosts(headers).any(|host| origin.eq_ignore_ascii_case(host)) => Ok(()),
         _ => Err(ApiError::forbidden("The request comes from another website.")),
     }
 }

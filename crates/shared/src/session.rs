@@ -15,6 +15,9 @@ pub struct Session {
     pub setup_in_web: bool,
     /// Solo con sesión iniciada.
     pub csrf_token: Option<String>,
+    /// Se puede entrar con una clave de acceso en la dirección por la que se pregunta.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub passkeys: bool,
     /// Una copia de prueba, que se borra al irse.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub demo: bool,
@@ -51,6 +54,8 @@ pub struct Security {
     pub two_step: bool,
     /// Códigos de recuperación sin gastar.
     pub codes_left: u32,
+    #[serde(default)]
+    pub passkeys: Vec<Passkey>,
     pub sessions: Vec<OpenSession>,
 }
 
@@ -66,6 +71,57 @@ pub struct OpenSession {
     pub browser: Option<String>,
     pub created_at: String,
     pub seen_at: Option<String>,
+}
+
+/// Una clave de acceso guardada en un gestor de contraseñas, un móvil o un ordenador.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Passkey {
+    pub id: String,
+    /// Dónde se guarda («Bitwarden»), o el navegador con el que se creó.
+    pub name: String,
+    /// El dominio en el que vale.
+    pub site: String,
+    pub created_at: String,
+    pub used_at: Option<String>,
+}
+
+/// `POST /api/v1/passkeys/new`: para añadir una hace falta la contraseña.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PasskeyStart {
+    pub password: String,
+}
+
+/// Lo que hay que darle al navegador. Los bytes van siempre en base64url. Caduca a los cinco minutos y vale una vez.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeyChallenge {
+    pub challenge: String,
+    /// Al añadir, las que ya hay: un gestor no guarda dos.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known: Vec<String>,
+}
+
+/// `POST /api/v1/passkeys`: lo que contesta `navigator.credentials.create`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewPasskey {
+    pub id: String,
+    pub client_data: String,
+    pub authenticator_data: String,
+    /// En DER, de `getPublicKey()`.
+    pub public_key: String,
+    /// El número de COSE.
+    pub algorithm: i32,
+}
+
+/// `POST /api/v1/login/passkey`: lo que contesta `navigator.credentials.get`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PasskeyProof {
+    pub id: String,
+    pub client_data: String,
+    pub authenticator_data: String,
+    pub signature: String,
 }
 
 /// `GET /api/v1/two-step`: un secreto nuevo, que no se guarda hasta que se confirma.
