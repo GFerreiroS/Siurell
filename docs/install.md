@@ -75,8 +75,9 @@ labels:
 
 In the three cases, if the proxy is another container: `SIURELL_TRUSTED_PROXIES: 172.16.0.0/12`.
 
-If Siurell is on `https` and a service is on `http`, the browser doesn't let it check that service. It opens the same,
-but it is shown as “Can't check”, unless its machine reports it.
+If Siurell is on `https`, the browser limits what it can check. Chrome lets it check the services of your local network
+if you allow it when it asks. In other browsers, services on `http` or with their own certificate open the same, but are
+shown as “Can't check”, unless their machine reports them.
 
 ## Over a VPN
 

@@ -5,6 +5,7 @@
 //! El certificado propio es lo normal en casa: se reconoce porque un servidor https suele contestar también
 //! (con un error) a una petición http en el mismo puerto. Basta con eso: solo interesa si contesta.
 use std::{
+    cell::Cell,
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     net::Ipv4Addr,
     time::Duration,
@@ -17,7 +18,8 @@ use siurell_shared::{Overview, Service};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     AbortController, ReferrerPolicy, Request, RequestCache, RequestCredentials, RequestInit, RequestMode,
-    RequestRedirect, Url, js_sys::Date,
+    RequestRedirect, Url,
+    js_sys::{Date, Reflect},
 };
 
 use crate::store::{Store, use_store};
@@ -36,8 +38,8 @@ pub enum Reach {
     Checking,
     Reachable,
     Unreachable,
-    /// No se sabe. En https, puede estar apagado o tener un certificado sin aceptar. En los demás casos no
-    /// se comprueba: el navegador no lo permite (URL http desde una página https) o está archivado.
+    /// No se sabe. En https, puede estar apagado o tener un certificado propio. En los demás casos, el navegador no
+    /// deja comprobarlo (URL http desde una página https) o está archivado.
     Unverifiable,
 }
 
@@ -187,20 +189,16 @@ impl Queue {
 /// Una comprobación suelta, para el formulario.
 pub async fn probe(url: &str) -> Reach {
     let Ok(target) = Url::new(url) else { return Reach::Unverifiable };
-    let page_https = location().protocol().is_ok_and(|p| p == "https:");
-    if is_blocked(page_https, target.protocol() == "https:", &target.hostname()) {
-        return Reach::Unverifiable;
+    let (https, host) = (target.protocol() == "https:", target.hostname());
+    if location().protocol().is_ok_and(|p| p == "https:") && (https || !is_loopback(&host)) {
+        return probe_from_https(url, &target).await;
     }
-
-    let https = target.protocol() == "https:";
-    match request(url).await {
+    match request(url, false).await {
         Answer::Any => Reach::Reachable,
         Answer::Failed if https => {
-            let port = Some(target.port()).filter(|port| !port.is_empty()).unwrap_or_else(|| "443".into());
-            let plain = format!("http://{}:{port}/", target.hostname());
-            if !page_https && request(&plain).await == Answer::Any {
+            if request(&without_tls(&target), false).await == Answer::Any {
                 Reach::Reachable
-            } else if likely_own_certificate(&target.hostname()) {
+            } else if likely_own_certificate(&host) {
                 Reach::Unverifiable
             } else {
                 Reach::Unreachable
@@ -208,6 +206,32 @@ pub async fn probe(url: &str) -> Reach {
         }
         Answer::Failed | Answer::Timeout => Reach::Unreachable,
     }
+}
+
+/// Con el dashboard en https se pregunta primero sin cifrar, que solo Chrome deja y solo a la red local. A un
+/// certificado propio no se le pregunta nunca: si la persona lo había aceptado, Chrome deja de confiar en la página
+/// entera y la enseña como «No es seguro».
+async fn probe_from_https(url: &str, target: &Url) -> Reach {
+    thread_local! {
+        /// Ya ha contestado alguien: el navegador deja preguntar, así que un fallo es un fallo.
+        static ALLOWED: Cell<bool> = const { Cell::new(false) };
+    }
+    let (https, host) = (target.protocol() == "https:", target.hostname());
+    let plain = if https { without_tls(target) } else { url.into() };
+    if request(&plain, true).await == Answer::Any {
+        ALLOWED.set(true);
+        return Reach::Reachable;
+    }
+    if https && !likely_own_certificate(&host) {
+        return if request(url, false).await == Answer::Any { Reach::Reachable } else { Reach::Unreachable };
+    }
+    if !https && is_local(&host) && ALLOWED.get() { Reach::Unreachable } else { Reach::Unverifiable }
+}
+
+/// La misma dirección y puerto, sin cifrar.
+fn without_tls(target: &Url) -> String {
+    let port = Some(target.port()).filter(|port| !port.is_empty()).unwrap_or_else(|| "443".into());
+    format!("http://{}:{port}/", target.hostname())
 }
 
 #[derive(PartialEq, Eq)]
@@ -218,7 +242,9 @@ enum Answer {
     Timeout,
 }
 
-async fn request(url: &str) -> Answer {
+/// `local`: avisa al navegador de que es de la red local. Chrome lo deja entonces desde una página https, si la
+/// persona da permiso. Los demás no lo entienden y la cortan.
+async fn request(url: &str, local: bool) -> Answer {
     let abort = AbortOnDrop(AbortController::new().expect("AbortController exists in every browser"));
     let init = RequestInit::new();
     init.set_mode(RequestMode::NoCors);
@@ -227,6 +253,9 @@ async fn request(url: &str) -> Answer {
     init.set_redirect(RequestRedirect::Follow);
     init.set_referrer_policy(ReferrerPolicy::NoReferrer);
     init.set_signal(Some(&abort.0.signal()));
+    if local {
+        drop(Reflect::set(&init, &"targetAddressSpace".into(), &"local".into()));
+    }
     let Ok(request) = Request::new_with_str_and_init(url, &init) else { return Answer::Failed };
     match select(JsFuture::from(window().fetch_with_request(&request)), sleep(TIMEOUT)).await {
         Either::Left((Ok(_), _)) => Answer::Any,
@@ -237,7 +266,17 @@ async fn request(url: &str) -> Answer {
 
 /// Las autoridades públicas no suelen certificar IP ni nombres de la red local.
 fn likely_own_certificate(host: &str) -> bool {
-    !host.contains('.') || host.ends_with(".local") || host.parse::<Ipv4Addr>().is_ok()
+    is_local(host) || host.parse::<Ipv4Addr>().is_ok()
+}
+
+/// Chrome también cuenta como local 100.64.0.0/10, la de Tailscale.
+fn is_local(host: &str) -> bool {
+    !host.contains('.')
+        || host.ends_with(".local")
+        || host.parse::<Ipv4Addr>().is_ok_and(|ip| {
+            let [a, b, ..] = ip.octets();
+            ip.is_private() || ip.is_loopback() || ip.is_link_local() || (a == 100 && b & 0xc0 == 64)
+        })
 }
 
 /// Corta la petición al caducar, y también al responder: el contenido no se usa y puede no acabar nunca.
@@ -247,16 +286,6 @@ impl Drop for AbortOnDrop {
     fn drop(&mut self) {
         self.0.abort();
     }
-}
-
-/// ¿Bloquea el navegador esta petición por ser http desde una página https? El propio equipo es la excepción.
-///
-/// Aparte de esto, Chrome (desde la 142) y Firefox piden permiso cuando una página pública llama a la red
-/// local, donde Chrome incluye 100.64.0.0/10. Al dashboard se suele entrar por la red de casa o una VPN, que
-/// ya son red local, y Chrome no pide nada entre direcciones locales. Si se publicara en Internet, denegar ese
-/// permiso se vería como «no responde».
-fn is_blocked(page_https: bool, url_https: bool, url_host: &str) -> bool {
-    page_https && !url_https && !is_loopback(url_host)
 }
 
 fn is_loopback(host: &str) -> bool {
@@ -290,7 +319,7 @@ fn urls_to_check(overview: &Overview) -> Vec<String> {
 
 const UNSURE_HTTPS: &str =
     "Unknown: it may be off or use a certificate the browser doesn't accept. Open it to find out.";
-const BLOCKED: &str = "The browser doesn't allow checking this address from here. Open it to find out.";
+const BLOCKED: &str = "The browser doesn't allow checking this address from here. If it asks for access to your local network, allow it.";
 
 fn is_https(url: &str) -> bool {
     url.starts_with("https:")
@@ -386,13 +415,16 @@ mod tests {
     }
 
     #[test]
-    fn el_navegador_bloquea_http_desde_https_salvo_el_propio_equipo() {
-        assert!(is_blocked(true, false, "100.111.0.5"));
-        assert!(!is_blocked(true, true, "radio.dev"));
-        assert!(!is_blocked(false, false, "100.111.0.5"));
-        for host in ["localhost", "app.localhost", "127.0.0.1", "[::1]"] {
-            assert!(!is_blocked(true, false, host), "{host}");
+    fn que_es_de_la_red_local() {
+        for host in
+            ["orion", "nas.local", "192.168.1.10", "10.0.0.2", "100.111.0.5", "[fd00::1]", "localhost"]
+        {
+            assert!(is_local(host) && likely_own_certificate(host), "{host}");
         }
+        for host in ["radio.dev", "orion.tail1234.ts.net", "203.0.113.7", "100.128.0.1"] {
+            assert!(!is_local(host), "{host}");
+        }
+        assert!(likely_own_certificate("203.0.113.7") && !likely_own_certificate("radio.dev"));
     }
 
     #[test]
