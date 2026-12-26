@@ -2538,6 +2538,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3246,6 +3252,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "getrandom 0.3.4",
+ "hmac",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -3254,6 +3261,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.10.9",
  "siurell-shared",
  "sqlx",
@@ -3285,6 +3293,7 @@ dependencies = [
  "js-sys",
  "leptos",
  "leptos_router",
+ "qrcodegen",
  "serde",
  "serde_json",
  "siurell-shared",

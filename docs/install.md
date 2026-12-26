@@ -150,6 +150,20 @@ installation. It contains the password (hashed) and the keys of your machines: k
 To do it from a script, use [`GET /api/v1/backup`](api.md). If you copy the volume instead, stop the container first:
 the database is three files that go together.
 
+## Protecting the sign-in
+
+- **Two-step sign-in**, in **Settings, Access**: besides the password, a code from an app on your phone. Turn it on if
+  Siurell can be reached from the internet. It gives you eight recovery codes for when you don't have the phone.
+- **Failed attempts**: every 5 in a row you have to wait longer, from 5 minutes to a day. Someone trying passwords
+  doesn't lock you out: the browsers where you've already signed in have their own attempts.
+- **Where you're signed in**: the list of browsers, to sign out any of them.
+- **Alerts**: signing in from a new browser and too many failures show up in Activity, and in Discord if you use it.
+- Passwords that anyone would try first aren't accepted.
+
+If only you are going to use it, the best protection is that nobody else can reach it: open it only on your VPN.
+
+Lost both the phone and the recovery codes? On the machine that runs it: `docker exec siurell siurell two-step-off`.
+
 ## Forgotten password
 
 ```sh

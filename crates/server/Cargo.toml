@@ -18,6 +18,7 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false }
 chrono-tz = { version = "0.10", default-features = false }
 getrandom = "0.3"
+hmac = "0.13"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["service", "tokio"] }
@@ -25,6 +26,7 @@ rrule = "0.14"
 rustix = { version = "1", features = ["fs", "net"] }
 serde.workspace = true
 serde_json.workspace = true
+sha1 = "0.11"
 sha2 = "0.10"
 sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite-bundled"] }
 subtle = "2"

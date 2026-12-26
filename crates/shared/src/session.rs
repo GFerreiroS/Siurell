@@ -21,6 +21,10 @@ pub struct Session {
 #[serde(deny_unknown_fields)]
 pub struct LoginRequest {
     pub password: String,
+    /// Con la verificación en dos pasos: el de la app del móvil o uno de recuperación. Sin él se contesta
+    /// `code_needed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 /// `POST /api/v1/setup`: la primera contraseña. Solo vale mientras no haya ninguna.
@@ -36,4 +40,193 @@ pub struct Setup {
 pub struct PasswordChange {
     pub current: String,
     pub new: String,
+}
+
+/// `GET /api/v1/security`: cómo se entra y desde dónde.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Security {
+    pub two_step: bool,
+    /// Códigos de recuperación sin gastar.
+    pub codes_left: u32,
+    pub sessions: Vec<OpenSession>,
+}
+
+/// Un navegador en el que se ha entrado.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenSession {
+    pub id: String,
+    /// La que hace la petición.
+    pub current: bool,
+    /// Lo último que se sabe. `None` en las abiertas antes de la 0.2.
+    pub address: Option<String>,
+    /// «Firefox on Android».
+    pub browser: Option<String>,
+    pub created_at: String,
+    pub seen_at: Option<String>,
+}
+
+/// `GET /api/v1/two-step`: un secreto nuevo, que no se guarda hasta que se confirma.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TwoStepSecret {
+    pub secret: String,
+}
+
+/// `PUT /api/v1/two-step`
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwoStepOn {
+    pub password: String,
+    pub secret: String,
+    /// El que enseña la app: demuestra que se ha guardado bien.
+    pub code: String,
+}
+
+/// Solo se enseñan una vez.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecoveryCodes {
+    pub codes: Vec<String>,
+}
+
+/// `POST /api/v1/two-step/off`
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwoStepOff {
+    pub password: String,
+    pub code: String,
+}
+
+/// «Firefox on Android», a partir de la cabecera `User-Agent`.
+pub fn browser_name(agent: &str) -> String {
+    let find = |names: &[(&str, &'static str)]| {
+        names.iter().find(|(mark, _)| agent.contains(mark)).map(|(_, name)| *name)
+    };
+    // El orden importa: casi todos dicen ser también Chrome y Safari.
+    let browser = find(&[
+        ("Edg", "Edge"),
+        ("OPR/", "Opera"),
+        ("SamsungBrowser", "Samsung Internet"),
+        ("Firefox", "Firefox"),
+        ("FxiOS", "Firefox"),
+        ("Chrome", "Chrome"),
+        ("CriOS", "Chrome"),
+        ("Safari", "Safari"),
+        ("curl", "curl"),
+    ]);
+    let system = find(&[
+        ("iPhone", "iPhone"),
+        ("iPad", "iPad"),
+        ("Android", "Android"),
+        ("Windows", "Windows"),
+        ("Mac OS X", "Mac"),
+        ("CrOS", "ChromeOS"),
+        ("Linux", "Linux"),
+    ]);
+    match (browser, system) {
+        (Some(browser), Some(system)) => format!("{browser} on {system}"),
+        (Some(name), None) | (None, Some(name)) => name.into(),
+        (None, None) => "Unknown browser".into(),
+    }
+}
+
+/// De las primeras que prueba cualquiera, aunque sean largas.
+pub fn easy_password(password: &str) -> bool {
+    const WORDS: &[&str] = &[
+        "password",
+        "passwort",
+        "contraseña",
+        "contrasena",
+        "motdepasse",
+        "admin",
+        "administrator",
+        "root",
+        "siurell",
+        "dashboard",
+        "homelab",
+        "server",
+        "welcome",
+        "letmein",
+        "changeme",
+        "iloveyou",
+        "qwerty",
+        "qwertyuiop",
+        "asdfghjkl",
+        "zxcvbnm",
+        "abc",
+        "abcdefghij",
+        "test",
+        "secret",
+        "default",
+        "raspberry",
+        "football",
+        "princess",
+        "sunshine",
+        "superman",
+        "batman",
+        "dragon",
+        "monkey",
+        "master",
+        "trustno",
+    ];
+    let lower = password.to_lowercase();
+    // «P4ssword!2026» es «password».
+    let word: String = lower
+        .trim_matches(|c: char| !c.is_alphabetic())
+        .chars()
+        .map(|c| match c {
+            '0' => 'o',
+            '1' => 'i',
+            '3' => 'e',
+            '4' | '@' => 'a',
+            '5' | '$' => 's',
+            c => c,
+        })
+        .filter(|c| c.is_alphabetic())
+        .collect();
+    let chars: Vec<char> = lower.chars().collect();
+    let distinct = chars.iter().collect::<std::collections::BTreeSet<_>>().len();
+    // «1234567890», «abcdefghij»: cada una es la siguiente de la anterior.
+    let steps = chars.windows(2).filter(|w| (w[1] as i64 - w[0] as i64).abs() <= 1).count();
+    distinct < 5
+        || steps + 2 >= chars.len()
+        || WORDS.iter().any(|known| word == *known || word == known.repeat(2))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contrasenas_demasiado_faciles() {
+        for easy in [
+            "1234567890",
+            "0987654321",
+            "Password123",
+            "P4ssw0rd!2026",
+            "aaaaaaaaaa",
+            "1212121212",
+            "admin12345",
+            "siurell2026",
+            "qwertyuiop",
+            "123456789012",
+            "adminadmin",
+        ] {
+            assert!(easy_password(easy), "{easy}");
+        }
+        for good in
+            ["demo-password", "contraseña larga", "correcto caballo", "x7#kQ2!mPz9", "Ensaimada con nata"]
+        {
+            assert!(!easy_password(good), "{good}");
+        }
+    }
+
+    #[test]
+    fn nombres_de_navegadores() {
+        let chrome = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+        assert_eq!(browser_name(chrome), "Chrome on Linux");
+        assert_eq!(
+            browser_name("Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0"),
+            "Firefox on Android"
+        );
+        assert_eq!(browser_name(""), "Unknown browser");
+    }
 }

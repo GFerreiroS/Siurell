@@ -82,7 +82,9 @@ paths:
               schema: { $ref: '#/components/schemas/Session' }
         '400': { $ref: '#/components/responses/InvalidPayload' }
         '401':
-          description: The password is wrong (`invalid_password`).
+          description: |
+            The password is wrong (`invalid_password`), two-step sign-in is on and `code` is missing (`code_needed`),
+            or the code is wrong or was already used (`invalid_code`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -166,6 +168,102 @@ paths:
         '422': { $ref: '#/components/responses/Validation' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Internal' }
+
+  /security:
+    get:
+      tags: [Session]
+      operationId: getSecurity
+      summary: Two-step sign-in and open sessions
+      responses:
+        '200':
+          description: How you sign in and where from.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Security' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /sessions:
+    delete:
+      tags: [Session]
+      operationId: closeOtherSessions
+      summary: Sign out everywhere else
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Only this session is left. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /sessions/{id}:
+    delete:
+      tags: [Session]
+      operationId: closeSession
+      summary: Sign out a browser
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /two-step:
+    get:
+      tags: [Session]
+      operationId: newTwoStepSecret
+      summary: Get a secret for the authenticator app
+      description: It isn't saved until it's confirmed with `PUT`.
+      responses:
+        '200':
+          description: The secret, in base32.
+          content:
+            application/json:
+              schema: { type: object, required: [secret], properties: { secret: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Session]
+      operationId: turnOnTwoStep
+      summary: Turn on two-step sign-in
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TwoStepOn' }
+      responses:
+        '200':
+          description: Eight recovery codes, each for one use. They aren't shown again.
+          content:
+            application/json:
+              schema: { type: object, required: [codes], properties: { codes: { type: array, items: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: It is already on (`conflict`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /two-step/off:
+    post:
+      tags: [Session]
+      operationId: turnOffTwoStep
+      summary: Turn off two-step sign-in
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TwoStepOff' }
+      responses:
+        '204': { description: The password alone is enough again. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   /overview:
     get:
@@ -1816,6 +1914,40 @@ components:
       required: [password]
       properties:
         password: { type: string, format: password }
+        code: { type: string, description: 'With two-step sign-in: the code of the authenticator app, or a recovery code.' }
+    Security:
+      type: object
+      required: [two_step, codes_left, sessions]
+      properties:
+        two_step: { type: boolean }
+        codes_left: { type: integer, description: Recovery codes that haven't been used. }
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, current, created_at]
+            properties:
+              id: { type: string }
+              current: { type: boolean, description: The one making the request. }
+              address: { type: [string, 'null'] }
+              browser: { type: [string, 'null'], examples: [Firefox on Android] }
+              created_at: { type: string, format: date-time }
+              seen_at: { type: [string, 'null'], format: date-time }
+    TwoStepOn:
+      type: object
+      additionalProperties: false
+      required: [password, secret, code]
+      properties:
+        password: { type: string, format: password }
+        secret: { type: string, description: The one given by `GET /two-step`. }
+        code: { type: string, description: The one the app shows now. }
+    TwoStepOff:
+      type: object
+      additionalProperties: false
+      required: [password, code]
+      properties:
+        password: { type: string, format: password }
+        code: { type: string, description: The code of the app, or a recovery code. }
     PasswordChange:
       type: object
       additionalProperties: false
@@ -2292,7 +2424,7 @@ components:
       required: [id, kind, host_id, service_id, title, detail, url, started_at, ended_at]
       properties:
         id: { type: integer }
-        kind: { type: string, enum: [service, machine, disk, temperature, memory, release, build] }
+        kind: { type: string, enum: [service, machine, disk, temperature, memory, release, build, login] }
         host_id: { type: [string, 'null'] }
         service_id: { type: [string, 'null'] }
         title: { type: string, example: Jellyfin }
@@ -2341,7 +2473,7 @@ components:
     Muted:
       type: array
       description: What isn't sent.
-      items: { type: string, enum: [service, machine, disk, temperature, memory, release, build] }
+      items: { type: string, enum: [service, machine, disk, temperature, memory, release, build, login] }
     DiscordMuted:
       type: object
       additionalProperties: false

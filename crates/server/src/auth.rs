@@ -2,6 +2,7 @@
 mod limiter;
 #[cfg(test)]
 mod tests;
+mod two_step;
 
 use std::{
     env,
@@ -16,14 +17,17 @@ use argon2::{
 };
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, FromRequestParts, State},
+    extract::{ConnectInfo, FromRequestParts, Path, State},
     http::{HeaderMap, Method, StatusCode, header, request::Parts},
-    response::{self, IntoResponse},
-    routing::{get, post},
+    response::{self, AppendHeaders, IntoResponse},
+    routing::{delete, get, post},
 };
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
-use siurell_shared::{CSRF_HEADER, LoginRequest, MAX_PASSWORD, MIN_PASSWORD, PasswordChange, Session, Setup};
+use siurell_shared::{
+    CSRF_HEADER, LoginRequest, MAX_PASSWORD, MIN_PASSWORD, OpenSession, PasswordChange, RecoveryCodes,
+    Security, Session, Setup, TwoStepOff, TwoStepOn, TwoStepSecret, browser_name, easy_password,
+};
 use subtle::ConstantTimeEq;
 use tokio::{sync::Semaphore, task};
 
@@ -32,11 +36,17 @@ use crate::{
     db::Db,
     error::{ApiError, ApiJson, ApiResult},
 };
-use limiter::Limiter;
+use limiter::{Limiter, Who};
+pub use two_step::turn_off as two_step_off;
 
 const COOKIE: &str = "dashboard_session";
 /// 30 días, igual que en las consultas que guardan `expires_at`.
 const COOKIE_MAX_AGE: u32 = 30 * 24 * 60 * 60;
+/// Reconoce un navegador en el que ya se ha entrado. No da acceso a nada.
+const DEVICE: &str = "siurell_device";
+const DEVICE_MAX_AGE: u32 = 365 * 24 * 60 * 60;
+/// Lo que se enseña de una sesión para poder cerrarla: el principio de su hash.
+const SESSION_ID: usize = 16;
 /// Las pruebas comprueban el flujo, no el coste de Argon2.
 const ARGON2_KIB: u32 = if cfg!(test) { 64 } else { 19 * 1024 };
 
@@ -53,7 +63,7 @@ impl FromRequestParts<AppState> for Admin {
     }
 }
 
-/// `GET /session`, `POST /setup`, `POST /login`, `POST /logout`, `POST /password`.
+/// La sesión, la contraseña y la verificación en dos pasos.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/session", get(session))
@@ -61,6 +71,11 @@ pub fn routes() -> Router<AppState> {
         .route("/login", post(login))
         .route("/logout", post(logout))
         .route("/password", post(change_password))
+        .route("/security", get(security))
+        .route("/sessions", delete(close_others))
+        .route("/sessions/{id}", delete(close_session))
+        .route("/two-step", get(two_step_secret).put(two_step_on))
+        .route("/two-step/off", post(two_step_disable))
         .layer(Extension(Arc::new(Limiter::default())))
 }
 
@@ -78,7 +93,7 @@ pub async fn test_session(db: &Db) -> (String, String) {
         .await
         .unwrap();
     let hash = password_hash(db).await.unwrap().unwrap();
-    let (token, csrf) = create_session(db, &hash).await.unwrap();
+    let (token, csrf) = create_session(db, &hash, &Client::local()).await.unwrap();
     (format!("{COOKIE}={token}"), csrf)
 }
 
@@ -99,7 +114,19 @@ async fn session(
         .bind(&active.token_hash)
         .execute(&state.db)
         .await?;
-        cookie = Some(client.cookie(&active.token, COOKIE_MAX_AGE));
+        cookie = Some([client.cookie(COOKIE, &active.token, COOKIE_MAX_AGE)]);
+    }
+    if let Some(active) = active.as_ref() {
+        // Como mucho una vez por hora: cada escritura gasta la SD.
+        sqlx::query(
+            "UPDATE sessions SET seen_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), address = ?2, agent = ?3
+             WHERE token_hash = ?1 AND COALESCE(unixepoch(seen_at), 0) < unixepoch() - 3600",
+        )
+        .bind(&active.token_hash)
+        .bind(client.ip.to_string())
+        .bind(&client.agent)
+        .execute(&state.db)
+        .await?;
     }
     let needs_setup = password_hash(&state.db).await?.is_none();
     let session = Session {
@@ -131,16 +158,17 @@ async fn setup(
     if password_hash(&state.db).await?.is_some() {
         return Err(taken().into());
     }
-    check_length(&body.password)?;
+    check_new(&body.password)?;
     let hash = hash_password(body.password).await?;
     let sql = "INSERT INTO users (id, password_hash) VALUES (1, ?) ON CONFLICT DO NOTHING";
     let saved = sqlx::query(sql).bind(&hash).execute(&state.db).await.map_err(ApiError::from)?;
     if saved.rows_affected() == 0 {
         return Err(taken().into());
     }
-    let (token, csrf) = create_session(&state.db, &hash).await?;
+    let (token, csrf) = create_session(&state.db, &hash, &client).await?;
+    let device = remember_device(&state.db, &client).await?;
     let session = Session { authenticated: true, csrf_token: Some(csrf), ..Session::default() };
-    Ok((client.cookie(&token, COOKIE_MAX_AGE), Json(session)))
+    Ok((AppendHeaders([client.cookie(COOKIE, &token, COOKIE_MAX_AGE), device]), Json(session)))
 }
 
 async fn login(
@@ -154,10 +182,25 @@ async fn login(
     let Some(hash) = password_hash(&state.db).await? else {
         return Err(ApiError::conflict("There is no password yet. Create it first.").into());
     };
-    check_password(&limiter, &client, body.password, &hash, wrong_password).await?;
-    let (token, csrf) = create_session(&state.db, &hash).await?;
+    let who = check_password(&state.db, &limiter, &client, body.password, &hash, wrong_password).await?;
+    if two_step::active(&state.db).await? {
+        // El intento ya está contado: los códigos tampoco se pueden probar sin parar.
+        let code = body.code.filter(|code| !code.trim().is_empty()).ok_or_else(|| {
+            ApiError::new(StatusCode::UNAUTHORIZED, "code_needed", "Write the code of your app too.")
+        })?;
+        if !two_step::spend(&state.db, &code).await? {
+            return Err(wrong_code(StatusCode::UNAUTHORIZED).into());
+        }
+    }
+    limiter.clear(&who);
+    let (token, csrf) = create_session(&state.db, &hash, &client).await?;
+    if matches!(who, Who::Stranger(_)) {
+        let from = format!("{}, from {}", browser_name(&client.agent), client.ip);
+        tell(&state.db, "", "New sign-in", &from).await?;
+    }
+    let device = remember_device(&state.db, &client).await?;
     let session = Session { authenticated: true, csrf_token: Some(csrf), ..Session::default() };
-    Ok((client.cookie(&token, COOKIE_MAX_AGE), Json(session)))
+    Ok((AppendHeaders([client.cookie(COOKIE, &token, COOKIE_MAX_AGE), device]), Json(session)))
 }
 
 async fn logout(
@@ -169,7 +212,90 @@ async fn logout(
         .bind(&active.token_hash)
         .execute(&state.db)
         .await?;
-    Ok((StatusCode::NO_CONTENT, client.cookie("", 0)))
+    Ok((StatusCode::NO_CONTENT, [client.cookie(COOKIE, "", 0)]))
+}
+
+async fn security(active: ActiveSession, State(state): State<AppState>) -> ApiResult<Json<Security>> {
+    type Row = (String, Option<String>, Option<String>, String, Option<String>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT token_hash, address, agent, created_at, seen_at FROM sessions
+         WHERE expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ORDER BY COALESCE(seen_at, created_at) DESC",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let sessions = rows.into_iter().map(|(hash, address, agent, created_at, seen_at)| OpenSession {
+        current: hash == active.token_hash,
+        id: hash[..SESSION_ID].into(),
+        address,
+        browser: agent.map(|agent| browser_name(&agent)),
+        created_at,
+        seen_at,
+    });
+    Ok(Json(Security {
+        two_step: two_step::active(&state.db).await?,
+        codes_left: two_step::codes_left(&state.db).await?,
+        sessions: sessions.collect(),
+    }))
+}
+
+async fn close_session(
+    _: Admin,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    let sql = "DELETE FROM sessions WHERE substr(token_hash, 1, ?) = ?";
+    let closed = sqlx::query(sql).bind(SESSION_ID as i64).bind(id).execute(&state.db).await?;
+    if closed.rows_affected() == 0 {
+        return Err(ApiError::not_found("That browser is already signed out."));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn close_others(active: ActiveSession, State(state): State<AppState>) -> ApiResult<StatusCode> {
+    let sql = "DELETE FROM sessions WHERE token_hash <> ?";
+    sqlx::query(sql).bind(&active.token_hash).execute(&state.db).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn two_step_secret(_: Admin) -> ApiResult<Json<TwoStepSecret>> {
+    Ok(Json(TwoStepSecret { secret: two_step::new_secret()? }))
+}
+
+/// Pide la contraseña: quien se encuentre el navegador abierto no puede dejar fuera a la persona.
+async fn two_step_on(
+    _: Admin,
+    State(state): State<AppState>,
+    Extension(limiter): Extension<Arc<Limiter>>,
+    client: Client,
+    ApiJson(body): ApiJson<TwoStepOn>,
+) -> response::Result<Json<RecoveryCodes>> {
+    let who = check_current(&state.db, &limiter, &client, body.password).await?;
+    let codes = two_step::turn_on(&state.db, &body.secret, &body.code).await?;
+    let codes = codes.ok_or_else(|| wrong_code(StatusCode::UNPROCESSABLE_ENTITY))?;
+    limiter.clear(&who);
+    Ok(Json(RecoveryCodes { codes }))
+}
+
+async fn two_step_disable(
+    _: Admin,
+    State(state): State<AppState>,
+    Extension(limiter): Extension<Arc<Limiter>>,
+    client: Client,
+    ApiJson(body): ApiJson<TwoStepOff>,
+) -> response::Result<StatusCode> {
+    let who = check_current(&state.db, &limiter, &client, body.password).await?;
+    if two_step::active(&state.db).await? && !two_step::spend(&state.db, &body.code).await? {
+        return Err(wrong_code(StatusCode::UNPROCESSABLE_ENTITY).into());
+    }
+    limiter.clear(&who);
+    two_step::turn_off(&state.db).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn wrong_code(status: StatusCode) -> ApiError {
+    let message = "That code isn't right, or it was already used. If it keeps failing, check that your phone and the \
+                   server have the right time.";
+    ApiError::new(status, "invalid_code", message)
 }
 
 async fn change_password(
@@ -179,12 +305,9 @@ async fn change_password(
     client: Client,
     ApiJson(body): ApiJson<PasswordChange>,
 ) -> response::Result<StatusCode> {
-    check_length(&body.new)?;
-    let hash = password_hash(&state.db).await?.ok_or_else(ApiError::unauthorized)?;
-    check_password(&limiter, &client, body.current, &hash, || {
-        ApiError::forbidden("The current password isn't right.")
-    })
-    .await?;
+    check_new(&body.new)?;
+    let who = check_current(&state.db, &limiter, &client, body.current).await?;
+    limiter.clear(&who);
     save_password(&state.db, &body.new, Some(&active.token_hash)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -194,6 +317,9 @@ async fn change_password(
 pub struct Client {
     pub ip: IpAddr,
     https: bool,
+    agent: String,
+    /// La cookie `DEVICE`, sin comprobar.
+    device: Option<String>,
 }
 
 /// Direcciones o redes (`172.16.0.0/12`) separadas por comas.
@@ -214,11 +340,15 @@ fn trusted(ip: IpAddr, list: &str) -> bool {
 }
 
 impl Client {
-    fn cookie(&self, token: &str, max_age: u32) -> [(header::HeaderName, String); 1] {
+    fn cookie(&self, name: &str, token: &str, max_age: u32) -> (header::HeaderName, String) {
         let secure = if self.https { "; Secure" } else { "" };
-        let cookie =
-            format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}");
-        [(header::SET_COOKIE, cookie)]
+        let cookie = format!("{name}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}");
+        (header::SET_COOKIE, cookie)
+    }
+
+    #[cfg(test)]
+    fn local() -> Self {
+        Self { ip: [127, 0, 0, 1].into(), https: false, agent: String::new(), device: None }
     }
 }
 
@@ -231,8 +361,11 @@ impl FromRequestParts<AppState> for Client {
         let ip = peer.ip().to_canonical();
         static PROXIES: LazyLock<String> =
             LazyLock::new(|| env::var("SIURELL_TRUSTED_PROXIES").unwrap_or_default());
+        let agent = parts.headers.get(header::USER_AGENT).and_then(|value| value.to_str().ok());
+        let agent = agent.unwrap_or_default().chars().take(300).collect();
+        let device = cookie(&parts.headers, DEVICE).map(String::from);
         if !trusted(ip, &PROXIES) {
-            return Ok(Self { ip, https: false });
+            return Ok(Self { ip, https: false, agent, device });
         }
         // La última IP es la que añade el proxy; las anteriores las manda el cliente.
         let forwarded = parts
@@ -242,7 +375,7 @@ impl FromRequestParts<AppState> for Client {
             .next_back()
             .and_then(|value| value.to_str().ok()?.rsplit(',').next()?.trim().parse().ok());
         let https = parts.headers.get("x-forwarded-proto").is_some_and(|proto| proto == "https");
-        Ok(Self { ip: forwarded.unwrap_or(ip), https })
+        Ok(Self { ip: forwarded.unwrap_or(ip), https, agent, device })
     }
 }
 
@@ -314,17 +447,18 @@ fn invalid_token(message: &str) -> ApiError {
     ApiError::new(StatusCode::UNAUTHORIZED, "invalid_token", message)
 }
 
-/// Sesión sin caducar que corresponde a la cookie, si la hay.
-async fn find_session(db: &Db, headers: &HeaderMap) -> ApiResult<Option<ActiveSession>> {
-    let Some(token) = headers
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(';'))
-        .find_map(|cookie| cookie.trim().strip_prefix(COOKIE)?.strip_prefix('='))
-    else {
-        return Ok(None);
-    };
+        .find_map(|cookie| cookie.trim().strip_prefix(name)?.strip_prefix('='))
+}
+
+/// Sesión sin caducar que corresponde a la cookie, si la hay.
+async fn find_session(db: &Db, headers: &HeaderMap) -> ApiResult<Option<ActiveSession>> {
+    let Some(token) = cookie(headers, COOKIE) else { return Ok(None) };
     let token_hash = sha256_hex(token);
     let row: Option<(String, bool)> = sqlx::query_as(
         "SELECT csrf_token, expires_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+29 days')
@@ -343,19 +477,21 @@ fn wrong_password() -> ApiError {
 
 /// Crea una sesión, borra las caducadas y devuelve (token, token CSRF). `hash` es el de la contraseña
 /// con la que se ha entrado: si ha cambiado mientras se comprobaba, falla.
-async fn create_session(db: &Db, hash: &str) -> ApiResult<(String, String)> {
+async fn create_session(db: &Db, hash: &str, client: &Client) -> ApiResult<(String, String)> {
     let (token, csrf) = (random_token()?, random_token()?);
     let mut tx = db.begin().await?;
     sqlx::query("DELETE FROM sessions WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ', 'now')")
         .execute(&mut *tx)
         .await?;
     let created = sqlx::query(
-        "INSERT INTO sessions (token_hash, csrf_token, expires_at)
-         SELECT ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+30 days')
+        "INSERT INTO sessions (token_hash, csrf_token, address, agent, seen_at, expires_at)
+         SELECT ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+30 days')
          FROM users WHERE id = 1 AND password_hash = ?",
     )
     .bind(sha256_hex(&token))
     .bind(&csrf)
+    .bind(client.ip.to_string())
+    .bind(&client.agent)
     .bind(hash)
     .execute(&mut *tx)
     .await?;
@@ -383,18 +519,93 @@ fn check_origin(headers: &HeaderMap) -> ApiResult<()> {
     }
 }
 
-/// Comprueba la contraseña contando el intento; si no es correcta devuelve `wrong`.
+/// Quien prueba. Un navegador que ya ha entrado no comparte intentos con nadie.
+async fn who(db: &Db, client: &Client) -> ApiResult<Who> {
+    if let Some(device) = client.device.as_ref().map(sha256_hex) {
+        let sql = "SELECT EXISTS (SELECT 1 FROM devices WHERE token_hash = ?)";
+        if sqlx::query_scalar(sql).bind(&device).fetch_one(db).await? {
+            return Ok(Who::Known(device));
+        }
+    }
+    Ok(Who::stranger(client.ip))
+}
+
+/// Devuelve la cookie que lo reconocerá la próxima vez: la que ya tenía, o una nueva.
+async fn remember_device(db: &Db, client: &Client) -> ApiResult<(header::HeaderName, String)> {
+    let token = match who(db, client).await? {
+        Who::Known(_) => client.device.clone().unwrap_or_default(),
+        Who::Stranger(_) => random_token()?,
+    };
+    sqlx::query("DELETE FROM devices WHERE seen_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 year')")
+        .execute(db)
+        .await?;
+    sqlx::query(
+        "INSERT INTO devices (token_hash) VALUES (?)
+         ON CONFLICT DO UPDATE SET seen_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+    )
+    .bind(sha256_hex(&token))
+    .execute(db)
+    .await?;
+    Ok(client.cookie(DEVICE, &token, DEVICE_MAX_AGE))
+}
+
+/// Sale en la actividad y, si está puesto, por Discord.
+async fn tell(db: &Db, subject: &str, title: &str, detail: &str) -> ApiResult<()> {
+    sqlx::query(
+        "INSERT INTO events (kind, subject, title, detail, started_at, ended_at)
+         SELECT 'login', ?1, ?2, ?3, now, now FROM (SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AS now)",
+    )
+    .bind(subject)
+    .bind(title)
+    .bind(detail)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Una vez por hora como mucho: quien ataca no llena la actividad ni gasta la SD.
+async fn tell_blocked(db: &Db, client: &Client) -> ApiResult<()> {
+    let recent = "SELECT EXISTS (SELECT 1 FROM events WHERE kind = 'login' AND subject = 'blocked'
+                  AND started_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 hour'))";
+    if sqlx::query_scalar(recent).fetch_one(db).await? {
+        return Ok(());
+    }
+    let detail = format!("Someone keeps trying to get in, from {}. They have to wait now", client.ip);
+    tell(db, "blocked", "Failed sign-ins", &detail).await
+}
+
+/// La contraseña actual, para cambiar cómo se entra.
+async fn check_current(
+    db: &Db,
+    limiter: &Limiter,
+    client: &Client,
+    password: String,
+) -> response::Result<Who> {
+    let hash = password_hash(db).await?.ok_or_else(ApiError::unauthorized)?;
+    let wrong = || ApiError::forbidden("The current password isn't right.");
+    check_password(db, limiter, client, password, &hash, wrong).await
+}
+
+/// Comprueba la contraseña contando el intento; si no es correcta devuelve `wrong`. Quien llama los perdona
+/// cuando todo lo demás también es correcto.
 async fn check_password(
+    db: &Db,
     limiter: &Limiter,
     client: &Client,
     password: String,
     hash: &str,
     wrong: impl FnOnce() -> ApiError,
-) -> response::Result<()> {
+) -> response::Result<Who> {
+    let who = who(db, client).await?;
     // Se cuenta antes de calcular: así no se cuelan muchos intentos simultáneos.
-    limiter.attempt(client.ip, Instant::now()).map_err(|wait| {
+    let last = limiter.attempt(&who, Instant::now()).map_err(|wait| {
         let secs = wait.as_secs() + 1;
-        let message = format!("Too many tries. Try again in {secs} seconds.");
+        let left = match secs {
+            ..=90 => format!("{secs} seconds"),
+            91..=5400 => format!("{} minutes", secs.div_ceil(60)),
+            _ => format!("{} hours", secs.div_ceil(3600)),
+        };
+        let message = format!("Too many tries. Try again in {left}.");
         ([(header::RETRY_AFTER, secs.to_string())], ApiError::too_many_requests(message))
     })?;
     let hash = hash.to_owned();
@@ -406,23 +617,30 @@ async fn check_password(
     })
     .await?;
     if !correct {
+        if last {
+            tell_blocked(db, client).await?;
+        }
         return Err(wrong().into());
     }
-    limiter.clear(client.ip);
-    Ok(())
+    Ok(who)
 }
 
 async fn password_hash(db: &Db) -> ApiResult<Option<String>> {
     Ok(sqlx::query_scalar("SELECT password_hash FROM users WHERE id = 1").fetch_optional(db).await?)
 }
 
-fn check_length(password: &str) -> ApiResult<()> {
-    if (MIN_PASSWORD..=MAX_PASSWORD).contains(&password.chars().count()) {
-        return Ok(());
+fn check_new(password: &str) -> ApiResult<()> {
+    if !(MIN_PASSWORD..=MAX_PASSWORD).contains(&password.chars().count()) {
+        return Err(ApiError::validation(format!(
+            "The password needs between {MIN_PASSWORD} and {MAX_PASSWORD} characters."
+        )));
     }
-    Err(ApiError::validation(format!(
-        "The password needs between {MIN_PASSWORD} and {MAX_PASSWORD} characters."
-    )))
+    if easy_password(password) {
+        return Err(ApiError::validation(
+            "That password is one of the first anyone would try. Choose another.",
+        ));
+    }
+    Ok(())
 }
 
 async fn hash_password(password: String) -> ApiResult<String> {
@@ -437,7 +655,7 @@ async fn hash_password(password: String) -> ApiResult<String> {
 /// Guarda la contraseña y cierra todas las sesiones, menos la indicada en `keep`. Si esa ya no
 /// existe, falla: otro cambio de contraseña la ha cerrado mientras tanto.
 async fn save_password(db: &Db, password: &str, keep: Option<&str>) -> ApiResult<()> {
-    check_length(password)?;
+    check_new(password)?;
     let hash = hash_password(password.to_owned()).await?;
 
     let mut tx = db.begin().await?;

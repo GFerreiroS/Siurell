@@ -360,6 +360,33 @@ responde 'La contraseña anterior ya no sirve' '401 invalid_password'
 entra "$tmp/b" "$clave2"
 responde 'La nueva sí' 200
 
+seccion 'En dos pasos'
+codigo_de() {
+	python3 -c "import base64,hmac,struct,sys,time
+d=hmac.digest(base64.b32decode(sys.argv[1]),struct.pack('>Q',int(time.time())//30+int(sys.argv[2])),'sha1');o=d[19]&15
+print('%06d'%((struct.unpack('>I',d[o:o+4])[0]&0x7fffffff)%1000000))" "$1" "$2"
+}
+csrf_b=$csrf jar=$tmp/a csrf=$csrf_a
+admin GET /two-step
+secreto=$(jq -r .secret "$tmp/cuerpo")
+admin PUT /two-step "$(jq -nc --arg password "$clave2" --arg secret "$secreto" '{$password, $secret, code: "000"}')"
+responde 'No se enciende sin un código bueno' '422 invalid_code'
+admin PUT /two-step "$(jq -nc --arg password "$clave2" --arg secret "$secreto" --arg code "$(codigo_de "$secreto" 0)" '{$password, $secret, $code}')"
+responde 'Encenderla' 200
+recambio=$(jq -r '.codes[0]' "$tmp/cuerpo")
+envia POST /api/v1/login "$(jq -nc --arg password "$clave2" '{$password}')"
+responde 'La contraseña sola ya no basta' '401 code_needed'
+envia POST /api/v1/login "$(jq -nc --arg password "$clave2" --arg code "$recambio" '{$password, $code}')"
+responde 'Con un código de recuperación' 200
+envia POST /api/v1/login "$(jq -nc --arg password "$clave2" --arg code "$recambio" '{$password, $code}')"
+responde 'Que solo vale una vez' '401 invalid_code'
+"$bin" two-step-off >/dev/null 2>&1
+envia POST /api/v1/login "$(jq -nc --arg password "$clave2" '{$password}')"
+responde 'Apagarla por consola' 200
+admin GET /security
+es 'Se ve dónde se ha entrado' 'false 1 127.0.0.1' "$(jq -r '"\(.two_step) \([.sessions[] | select(.current)] | length) \(.sessions[0].address)"' "$tmp/cuerpo")"
+jar=$tmp/b csrf=$csrf_b
+
 seccion 'Salir'
 # La copia conserva la cookie que curl borra al salir: el servidor también tiene que olvidarla.
 cp "$tmp/b" "$tmp/copia"
@@ -546,7 +573,7 @@ responde 'Instrucciones públicas' 200
 seccion 'Actividad y GitHub'
 admin GET /events
 # La máquina de antes ya no envía: en un equipo lento da tiempo a que se avise de ello.
-es 'Sin problemas' '200 []' "$codigo $(jq -c 'map(select(.kind != "machine" or .detail != "No signal"))' "$tmp/cuerpo")"
+es 'Sin problemas' '200 []' "$codigo $(jq -c 'map(select(.kind != "login")) | map(select(.kind != "machine" or .detail != "No signal"))' "$tmp/cuerpo")"
 admin PUT /discord '{"webhook":"https://example.com/api/webhooks/1/a"}'
 responde 'Solo webhooks de Discord' '422 validation'
 admin POST /discord/test '{}'

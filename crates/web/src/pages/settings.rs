@@ -1,4 +1,4 @@
-//! Claves de autorregistro, avisos por Discord, contraseña y cierre de sesión.
+//! Claves de autorregistro, avisos por Discord y contraseña.
 use std::time::Duration;
 
 use gloo_timers::future::sleep;
@@ -6,7 +6,7 @@ use leptos::{ev::SubmitEvent, html, prelude::*, task::spawn_local, wasm_bindgen:
 use leptos_router::components::A;
 use siurell_shared::{
     Discord, DiscordMuted, DiscordSet, EventKind, MAX_PASSWORD, MIN_PASSWORD, PasswordChange, ServicePatch,
-    Session, Token, TokenCreate,
+    Token, TokenCreate,
 };
 use web_sys::HtmlElement;
 
@@ -15,6 +15,7 @@ use super::{
     connect::Commands,
     found::{DeletedSection, IgnoredSection},
     holidays::HolidaySection,
+    security::SecuritySections,
     services::{
         groups::{GroupList, Kind},
         host_name,
@@ -82,9 +83,9 @@ pub fn Alerts() -> impl IntoView {
 pub fn Access() -> impl IntoView {
     view! {
         <h1 class="home-sr">"Access"</h1>
-        <TokenSection />
+        <SecuritySections />
         <PasswordSection />
-        <LogoutSection />
+        <TokenSection />
     }
 }
 
@@ -280,6 +281,7 @@ const TOLD: &[(&str, &[EventKind])] = &[
     ("High temperature or memory", &[EventKind::Temperature, EventKind::Memory]),
     ("Broken builds on GitHub", &[EventKind::Build]),
     ("New releases on GitHub", &[EventKind::Release]),
+    ("Sign-ins from a new browser, and failed ones", &[EventKind::Login]),
 ];
 
 /// Avisos de lo que sale en «Activity».
@@ -564,38 +566,6 @@ fn PasswordSection() -> impl IntoView {
                     </button>
                 </div>
             </form>
-        </section>
-    }
-}
-
-#[component]
-fn LogoutSection() -> impl IntoView {
-    let store = use_store();
-    let busy = RwSignal::new(false);
-    let logout = move |_| {
-        busy.set(true);
-        spawn_local(async move {
-            match store.post::<()>("/logout", &()).await {
-                Ok(()) => {
-                    store.overview.set(None);
-                    store.session.set(Some(Session::default()));
-                }
-                Err(err) => {
-                    busy.set(false);
-                    store.notify_error(&err);
-                }
-            }
-        });
-    };
-    view! {
-        <section class="settings-section">
-            <div>
-                <h2>"Session"</h2>
-                <p>"You'll need the password to sign in again on this browser."</p>
-            </div>
-            <div>
-                <button class="quiet" disabled=busy on:click=logout>"Sign out"</button>
-            </div>
         </section>
     }
 }

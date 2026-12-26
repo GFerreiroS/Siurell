@@ -231,7 +231,7 @@ mod tests {
         let db = db::open(&folder.0.join(DATABASE)).await.unwrap();
         sql(&db, "INSERT INTO users (id, password_hash) VALUES (1, 'x')").await;
         sql(&db, "INSERT INTO hosts (id, name) VALUES ('orion', 'Orion')").await;
-        sql(&db, "INSERT INTO sessions VALUES ('a', 'b', 'c', 'd')").await;
+        sql(&db, "INSERT INTO sessions (token_hash, csrf_token, created_at, expires_at) VALUES ('a', 'b', 'c', 'd')").await;
         let copied = folder.0.join("copia.db");
         copy(&db, &copied).await.unwrap();
         // Lo que pasa después de la copia no vuelve.

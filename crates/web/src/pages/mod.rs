@@ -14,6 +14,7 @@ pub mod import;
 pub mod info;
 pub mod login;
 pub mod machine;
+pub mod security;
 pub mod service;
 pub mod services;
 pub mod settings;

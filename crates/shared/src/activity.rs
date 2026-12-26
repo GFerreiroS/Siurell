@@ -13,6 +13,8 @@ pub enum EventKind {
     Release,
     /// Compilación rota de un repositorio.
     Build,
+    /// Alguien ha entrado, o lo ha intentado demasiado.
+    Login,
 }
 
 /// Un problema, o una novedad si empieza y acaba a la vez.

@@ -107,7 +107,8 @@ fn Line(event: Event) -> impl IntoView {
     let store = use_store();
     let now = expect_context::<Now>();
     let open = event.ended_at.is_none();
-    let release = event.kind == EventKind::Release;
+    // Pasa en un momento: no dura.
+    let release = matches!(event.kind, EventKind::Release | EventKind::Login);
     let title = event.title.clone();
     let title = match (&event.url, &event.host_id, &event.service_id) {
         (Some(url), ..) => {

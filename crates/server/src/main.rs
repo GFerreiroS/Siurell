@@ -84,9 +84,16 @@ async fn run() -> Result<()> {
             println!("Password saved.");
             Ok(())
         }
-        Some(other) => {
-            Err(format!("unknown command: {other} (usage: siurell [set-password | agent | health])").into())
+        // Sin el móvil ni los códigos de recuperación.
+        Some("two-step-off") => {
+            auth::two_step_off(&db).await.map_err(|err| err.to_string())?;
+            println!("Two-step sign-in is off.");
+            Ok(())
         }
+        Some(other) => Err(format!(
+            "unknown command: {other} (usage: siurell [set-password | two-step-off | agent | health])"
+        )
+        .into()),
     }
 }
 

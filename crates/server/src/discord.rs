@@ -155,6 +155,7 @@ fn line(
     // Entre <> no saca una vista previa.
     let link = url.map(|url| format!(" <{url}>")).unwrap_or_default();
     let text = match lasted {
+        _ if kind == EventKind::Login => format!("🔑 {title}: {detail}, <t:{start}:R>"),
         _ if kind == EventKind::Release => format!("📦 {title}: {detail}"),
         None => format!("🔴 {title}{place}: {detail}, <t:{start}:R>"),
         Some(lasted) if told_start => format!("🟢 {title}{place} is back to normal after {}", span(lasted)),

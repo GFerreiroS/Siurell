@@ -276,7 +276,7 @@ async fn lo_que_empieza_con_la_contrasena_anterior_no_termina() {
     set_password(&app.db, "contraseña nueva").await.unwrap();
 
     // Un inicio de sesión y un cambio de contraseña que ya habían pasado la comprobación.
-    assert!(create_session(&app.db, &old).await.is_err());
+    assert!(create_session(&app.db, &old, &Client::local()).await.is_err());
     assert!(save_password(&app.db, "contraseña vieja", Some(&session)).await.is_err());
     assert_eq!(count_sessions(&app.db).await, 0);
     assert_eq!(login(&app, &[], "contraseña nueva").await.status(), StatusCode::OK);
@@ -287,13 +287,120 @@ async fn set_password_valida_la_longitud_y_cierra_todas_las_sesiones() {
     let app = app_with_password().await;
     test_session(&app.db).await;
     // Se cuentan caracteres, no bytes.
-    for bad in ["ñ".repeat(9), "ñ".repeat(257)] {
+    for bad in ["ñandúñand".into(), "ñandú".repeat(51) + "ñu", "Password2026".into()] {
         assert!(set_password(&app.db, &bad).await.is_err());
     }
     assert_eq!(count_sessions(&app.db).await, 1);
-    for good in ["ñ".repeat(10), "ñ".repeat(256)] {
+    for good in ["ñandú".repeat(2), "ñandú".repeat(51) + "s"] {
         set_password(&app.db, &good).await.unwrap();
         assert_eq!(count_sessions(&app.db).await, 0);
         assert_eq!(login(&app, &[], &good).await.status(), StatusCode::OK);
     }
+}
+
+#[tokio::test]
+async fn en_dos_pasos_hace_falta_el_codigo() {
+    let app = app_with_password().await;
+    let (cookie, csrf) = test_session(&app.db).await;
+    let headers = [("cookie", cookie.as_str()), (CSRF_HEADER, csrf.as_str())];
+    let secret = two_step::new_secret().unwrap();
+    let code = |ahead| two_step::current_code(&secret, ahead);
+    let on = async |password: &str, code: &str| {
+        let body = json!({"password": password, "secret": secret, "code": code}).to_string();
+        let mut req = Request::put("/api/v1/two-step").header("content-type", "application/json");
+        for (name, value) in headers {
+            req = req.header(name, value);
+        }
+        app.router.clone().oneshot(req.body(Body::from(body)).unwrap()).await.unwrap()
+    };
+    assert_eq!(on("incorrecta", &code(0)).await.status(), StatusCode::FORBIDDEN);
+    assert_eq!(on(PASSWORD, "000").await.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let res = on(PASSWORD, &code(0)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let recovery: RecoveryCodes = json_body(res).await;
+    assert_eq!(recovery.codes.len(), 8);
+    assert_eq!(on(PASSWORD, &code(1)).await.status(), StatusCode::CONFLICT);
+
+    let enter = async |code: Option<&str>| {
+        // Cada vez desde otro sitio: aquí no se prueba el límite.
+        static NEXT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+        let peer = [10, 0, 0, NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)];
+        let res = post_from(&app, peer, "/login", &[], json!({"password": PASSWORD, "code": code})).await;
+        let status = res.status();
+        let body: Value = json_body(res).await;
+        (status, body["error"]["code"].as_str().unwrap_or_default().to_owned())
+    };
+    let refused = |code: &str| (StatusCode::UNAUTHORIZED, code.to_owned());
+    let entered = (StatusCode::OK, String::new());
+    assert_eq!(enter(None).await, refused("code_needed"));
+    assert_eq!(enter(Some("")).await, refused("code_needed"));
+    // El que se usó para encenderla ya está gastado.
+    assert_eq!(enter(Some(&code(0))).await, refused("invalid_code"));
+    assert_eq!(enter(Some(&code(1))).await, entered);
+    assert_eq!(enter(Some(&code(1))).await, refused("invalid_code"));
+    // Los de recuperación, una vez cada uno y escritos de cualquier manera.
+    let spare = recovery.codes[0].to_lowercase().replace('-', " ");
+    assert_eq!(enter(Some(&spare)).await, entered);
+    assert_eq!(enter(Some(&spare)).await, refused("invalid_code"));
+    assert_eq!(two_step::codes_left(&app.db).await.unwrap(), 7);
+
+    let off = json!({"password": PASSWORD, "code": recovery.codes[1]});
+    assert_eq!(post_from(&app, [127, 0, 0, 1], "/two-step/off", &headers, off).await.status(), 204);
+    assert_eq!(enter(None).await, entered);
+    assert_eq!(two_step::codes_left(&app.db).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn quien_ya_ha_entrado_no_se_queda_fuera_por_otros() {
+    let app = app_with_password().await;
+    let res = login(&app, &[], PASSWORD).await;
+    let device = res.headers().get_all("set-cookie").iter().nth(1).unwrap().to_str().unwrap();
+    let device = device.split_once("; ").unwrap().0.to_owned();
+    assert!(device.starts_with("siurell_device="));
+    // La cookie del navegador no abre nada.
+    assert!(!get_session(&app, &device).await.1.authenticated);
+    let events = async || -> Vec<(String, String)> {
+        sqlx::query_as("SELECT title, detail FROM events ORDER BY id").fetch_all(&app.db).await.unwrap()
+    };
+    assert_eq!(events().await.len(), 1);
+
+    // Desde su misma dirección, alguien agota los intentos.
+    for _ in 0..5 {
+        assert_eq!(login(&app, &[], "incorrecta").await.status(), StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(login(&app, &[], PASSWORD).await.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(login(&app, &[("cookie", "siurell_device=falsa")], PASSWORD).await.status(), 429);
+    assert_eq!(login(&app, &[("cookie", &device)], PASSWORD).await.status(), StatusCode::OK);
+
+    // Se cuenta que alguien lo ha intentado, pero no otra entrada del mismo navegador.
+    let events = events().await;
+    assert_eq!(
+        events.iter().map(|(title, _)| title.as_str()).collect::<Vec<_>>(),
+        ["New sign-in", "Failed sign-ins"]
+    );
+    assert!(events[1].1.contains("127.0.0.1"));
+}
+
+#[tokio::test]
+async fn se_ven_y_se_cierran_las_sesiones() {
+    let app = app_with_password().await;
+    let firefox = "Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0";
+    assert_eq!(login(&app, &[("user-agent", firefox)], PASSWORD).await.status(), StatusCode::OK);
+    test_session(&app.db).await;
+    let (cookie, csrf) = test_session(&app.db).await;
+    let call = async |method: &str, path: &str| {
+        let req = Request::builder().method(method).uri(format!("/api/v1{path}"));
+        let req = req.header("cookie", &cookie).header(CSRF_HEADER, &csrf).body(Body::empty()).unwrap();
+        app.router.clone().oneshot(req).await.unwrap()
+    };
+    let list = async || json_body::<Security>(call("GET", "/security").await).await.sessions;
+    let sessions = list().await;
+    assert_eq!((sessions.len(), sessions.iter().filter(|s| s.current).count()), (3, 1));
+    let phone = sessions.iter().find(|s| s.browser.as_deref() == Some("Firefox on Android")).unwrap();
+    assert_eq!(phone.address.as_deref(), Some("127.0.0.1"));
+    assert_eq!(call("DELETE", &format!("/sessions/{}", phone.id)).await.status(), StatusCode::NO_CONTENT);
+    assert_eq!(call("DELETE", &format!("/sessions/{}", phone.id)).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(list().await.len(), 2);
+    assert_eq!(call("DELETE", "/sessions").await.status(), StatusCode::NO_CONTENT);
+    assert!(list().await.iter().all(|s| s.current));
 }

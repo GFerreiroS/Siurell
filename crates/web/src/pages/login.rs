@@ -31,9 +31,16 @@ fn PasswordForm() -> impl IntoView {
     let busy = RwSignal::new(false);
     let form = NodeRef::<html::Form>::new();
 
-    // Una contraseña incorrecta se señala en el campo; lo demás no es culpa de lo escrito.
-    let message = move |wrong_password: bool| {
-        error.get().filter(|err| (err.status == 401) == wrong_password).map(|err| err.message)
+    let code = RwSignal::new(String::new());
+    // Se pregunta cuando el servidor dice que hace falta.
+    let needs_code = RwSignal::new(false);
+    // Lo incorrecto se señala en su campo; lo demás no es culpa de lo escrito.
+    let message = move |field: &'static str| {
+        let wrong = ["invalid_password", "invalid_code"];
+        error
+            .get()
+            .filter(|err| if field.is_empty() { !wrong.contains(&&*err.code) } else { err.code == field })
+            .map(|err| err.message)
     };
 
     let submit = move |ev: SubmitEvent| {
@@ -43,18 +50,24 @@ fn PasswordForm() -> impl IntoView {
         }
         busy.set(true);
         error.set(None);
-        let input =
-            form.get_untracked().and_then(|f| f.query_selector("input[type=password]").ok().flatten());
         spawn_local(async move {
-            let body = LoginRequest { password: password.get_untracked() };
+            let code = needs_code.get_untracked().then(|| code.get_untracked());
+            let body = LoginRequest { password: password.get_untracked(), code };
             let err = match store.post::<Session>("/login", &body).await {
                 Ok(session) => return store.session.set(Some(session)),
                 Err(err) => err,
             };
             let not_configured = err.status == 409;
             busy.set(false);
+            if err.code == "code_needed" {
+                // Al aparecer, el campo se lleva el foco.
+                return needs_code.set(true);
+            }
+            let field =
+                if err.code == "invalid_code" { "[autocomplete=one-time-code]" } else { "[type=password]" };
             error.set(Some(err));
-            // Seleccionada, se puede reescribir o volver a enviar con Enter.
+            // Seleccionado, se puede reescribir o volver a enviar con Enter.
+            let input = form.get_untracked().and_then(|form| form.query_selector(field).ok().flatten());
             if let Some(input) = input {
                 input.unchecked_into::<HtmlInputElement>().select();
             }
@@ -72,8 +85,13 @@ fn PasswordForm() -> impl IntoView {
             // Los gestores de contraseñas necesitan un usuario para guardar la clave.
             <input type="text" name="username" autocomplete="username" value="admin" readonly hidden />
             <TextField label="Password" value=password kind="password" autocomplete="current-password"
-                error=Signal::derive(move || message(true)) required=true autofocus=true />
-            {move || message(false).map(|text| view! { <p class="form-error">{text}</p> })}
+                error=Signal::derive(move || message("invalid_password")) required=true autofocus=true />
+            <Show when=move || needs_code.get()>
+                <TextField label="Code of your authenticator app" value=code autocomplete="one-time-code"
+                    hint="Or one of your recovery codes, if you don't have the phone."
+                    error=Signal::derive(move || message("invalid_code")) required=true autofocus=true />
+            </Show>
+            {move || message("").map(|text| view! { <p class="form-error">{text}</p> })}
             <div class="actions">
                 <button disabled=busy>{move || if busy.get() { "Checking…" } else { "Sign in" }}</button>
             </div>
