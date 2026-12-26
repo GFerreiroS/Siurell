@@ -131,6 +131,9 @@ es() {
 	else
 		fallos=$((fallos + 1))
 		printf 'FALLO  %s: esperado %s, recibido %s\n' "$1" "$2" "${3:-nada}"
+		# En GitHub se ve sin abrir el registro.
+		[ -z "${GITHUB_ACTIONS:-}" ] ||
+			printf '::error title=%s::expected %s, got %s\n' "$1" "$2" "$(printf '%s' "${3:-nothing}" | tr '\n' ' ')"
 		return 1
 	fi
 }
