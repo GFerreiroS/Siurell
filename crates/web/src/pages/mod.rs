@@ -18,6 +18,7 @@ pub mod service;
 pub mod services;
 pub mod settings;
 pub mod software;
+pub mod ssh;
 pub mod system;
 pub mod today;
 pub mod uptime;

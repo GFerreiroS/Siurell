@@ -28,6 +28,7 @@ Almost everything is changed in the web app. These are the ones it needs before 
 | `SIURELL_DOCKER` | `/var/run/docker.sock` | Where Docker is: a socket or `tcp://host:port`. Empty: it doesn't look. |
 | `SIURELL_TRUSTED_PROXIES` | None | Addresses or ranges of your reverse proxy, separated by commas. |
 | `SIURELL_SETUP` | From the web | `console`: the first password can only be created with `siurell set-password`. |
+| `SIURELL_SSH` | On | `off`: it can't connect to other machines over SSH. Pasting the command still works. |
 | `SIURELL_LISTEN` | `127.0.0.1:8080`; `0.0.0.0:8080` in the image | Addresses it answers on, separated by commas. |
 | `SIURELL_DATA_DIR` | `/var/lib/siurell`; `/data` in the image | Where the database is. |
 | `SIURELL_WEB_DIR` | `/usr/share/siurell/web` | The files of the web app. |
@@ -85,6 +86,21 @@ reminds you what to connect when nothing on it responds.
 
 To answer only on the VPN, without Docker, add its interface to the address:
 `SIURELL_LISTEN=10.8.0.1:8080%wg0`. It can start before the VPN does: it waits for it, and comes back if it restarts.
+
+## Connecting machines over SSH
+
+**Add machine** can sign in to a Linux machine, look at what runs on it and install the script that reports it.
+
+- The password, the private key and the sudo password travel in the request, live in memory while it lasts, and are
+  gone when it ends. They aren't written to the database, the logs or the backups, so you'll be asked again next time.
+- Before you write any of them you see the fingerprint of the machine, to check it's the right one. Siurell refuses to
+  go on if it changes in between.
+- To look around it runs [`look.sh`](../agent/look.sh), which changes nothing. Only if you accept does it run
+  [`install.sh`](../agent/install.sh), the same one the pasted command uses. Both can be read in the window itself.
+- Siurell keeps no access to the machine. The machine keeps a key that can only report about itself.
+
+What you write goes from your browser to Siurell: open it through HTTPS, a VPN or the machine itself. If you'd rather
+it could never do this, for example because the web app is open to the internet, set `SIURELL_SSH=off`.
 
 ## Docker access
 

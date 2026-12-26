@@ -7,6 +7,7 @@ use web_sys::wasm_bindgen::JsCast;
 
 use super::{
     connect::ConnectHost,
+    ssh::{OverSsh, Task},
     usage::{Gauge, Usage},
 };
 use crate::{
@@ -33,11 +34,16 @@ pub fn Hosts() -> impl IntoView {
     };
 
     let connecting = RwSignal::new(false);
-    let connected = RwSignal::new(None::<(String, String)>);
-    let connect = Callback::new(move |host: Host| {
-        connected.set(Some((host.id, host.name)));
+    let connected = RwSignal::new(None::<Host>);
+    let pasting = RwSignal::new(false);
+    let start = move |host: Host, by_hand: bool| {
+        pasting.set(by_hand);
+        connected.set(Some(host));
         connecting.set(true);
-    });
+    };
+    let connect = Callback::new(move |host| start(host, false));
+    // Quien la acaba de añadir a mano ya ha dicho que no quiere SSH.
+    let added = Callback::new(move |host| start(host, true));
 
     // `None` hasta la primera carga. El propio servidor no sale: tiene su apartado.
     let ids = Memo::new(move |_| {
@@ -98,9 +104,19 @@ pub fn Hosts() -> impl IntoView {
         <Modal open=form_open title=Signal::derive(move || {
             target.with(|t| if t.is_some() { "Edit machine" } else { "Add machine" })
         })>
-            <HostForm host=target.get_untracked() open=form_open on_added=connect />
+            {
+                // Una nueva se puede conectar entera de una vez.
+                let by_hand = RwSignal::new(target.with_untracked(Option::is_some));
+                view! {
+                    <Show when=move || by_hand.get() fallback=move || view! {
+                        <OverSsh task=Task::Connect open=form_open by_hand other="Add it by hand instead" />
+                    }>
+                        <HostForm host=target.get_untracked() open=form_open on_added=added />
+                    </Show>
+                }
+            }
         </Modal>
-        <ConnectHost open=connecting host=Signal::derive(move || connected.get()) />
+        <ConnectHost open=connecting host=Signal::derive(move || connected.get()) by_hand=pasting />
         <Modal open=delete_open title="Delete machine">
             {target.get_untracked().map(|host| view! { <DeleteHost host open=delete_open /> })}
         </Modal>
@@ -292,6 +308,8 @@ fn DeleteHost(host: Host, open: RwSignal<bool>) -> impl IntoView {
             }
         });
     };
+    let page = StoredValue::new(format!("/hosts/{}", host.id));
+    let connected = host.machine.is_some();
     let name = StoredValue::new(host.name);
     let confirm = StoredValue::new(confirm);
 
@@ -304,6 +322,12 @@ fn DeleteHost(host: Host, open: RwSignal<bool>) -> impl IntoView {
             <ServiceLinks services />
         }>
             <p>{format!("“{}” will be deleted. This can't be undone.", name.get_value())}</p>
+            {connected.then(|| view! {
+                <p class="note">
+                    "Its script stays on it, sending to nobody. To take it off first, open "
+                    <a href=page.get_value()>"its page"</a> "."
+                </p>
+            })}
         </Show>
         <ServerError error=server_error />
         <div class="actions">

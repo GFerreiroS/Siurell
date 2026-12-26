@@ -27,7 +27,8 @@ sudo siurell-agent --services --show
 ```
 
 If they can't send, they say so once in their log (`journalctl -u siurell-agent`) and keep trying. After a minute
-without reports, the dashboard shows “No signal”. To remove everything, run the installer with `--remove`.
+without reports, the dashboard shows “No signal”. To remove everything, run the installer with `--remove`,
+or open the machine in the dashboard, **What Siurell has installed here**.
 
 On a NAS, or if you'd rather not install anything, the same button gives you a `docker run` command. That one finds
 containers, but not systemd services.

@@ -82,7 +82,7 @@ siurell-agent --show"
     view! {
         <h2 id="maquinas">"Add a machine"</h2>
         <p class="api-about">
-            "Press Connect on the " <A href="/hosts">"Machines"</A> " page and paste one command on it: it sends its "
+            "Press Add machine on the " <A href="/hosts">"Machines"</A> " page: over SSH, or pasting one command on it. It sends its "
             "status and tells which services it runs. If you would rather have an AI assistant do it, or want your "
             "own programs to report too, these prompts help."
         </p>

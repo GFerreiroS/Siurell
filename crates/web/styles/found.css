@@ -26,3 +26,28 @@ dialog p + :is(.choice, button) { margin-top: 0.9rem; }
 .connect-state.on::before { background: var(--live); box-shadow: none; }
 .service-form .service-many { margin: 0.4rem 0 1.4rem; color: var(--soft); }
 .service-form textarea { font: 0.9375rem/1.6 var(--mono); resize: vertical; }
+
+/* Conectar por SSH */
+.ssh h3, .installed-here h3 { margin: 1.4rem 0 0.4rem; font-size: 1.0625rem; }
+.ssh-pair { display: grid; grid-template-columns: 1fr 6rem; gap: 0 0.9rem; }
+.ssh textarea { background: var(--fill); box-shadow: none; font: 0.8125rem/1.5 var(--mono); resize: vertical; }
+.fingerprint { margin: 0.6rem 0 0.4rem; padding: 0.7rem 0.9rem; border-radius: var(--radius); background: var(--fill); overflow-wrap: anywhere; user-select: all; }
+.promise { margin: 1rem 0 0; font-weight: 500; }
+.ssh-found { margin: 0; padding: 0; list-style: none; }
+.ssh-found .check { margin: 0; padding: 0.5rem 0; }
+.ssh-found li + li { border-top: 0.5px solid var(--line); }
+.ssh-found span { min-width: 0; overflow-wrap: anywhere; }
+.ssh-found strong { display: block; font-weight: 600; }
+.ssh-found small { color: var(--soft); font-size: 0.8125rem; }
+.goes-in { margin: 0.4rem 0 0.8rem; padding: 0; list-style: none; }
+.goes-in li { padding: 0.55rem 0; }
+.goes-in li + li { border-top: 0.5px solid var(--line); }
+.goes-in code { overflow-wrap: anywhere; }
+.goes-in p { margin: 0.1rem 0 0; color: var(--soft); font-size: 0.9375rem; }
+.caution { color: var(--caution-text); font-size: 0.9375rem; }
+.more { margin-top: 0.6rem; }
+.more > summary { width: fit-content; padding: 0.35rem 0; color: var(--accent); font-size: 0.9375rem; font-weight: 500; cursor: pointer; }
+.source { max-height: 20rem; margin: 0.4rem 0 0; padding: 0.9rem 1rem; overflow: auto; border-radius: var(--radius); background: var(--fill); font-size: 0.75rem; line-height: 1.55; }
+.bare.other-way { margin-top: 0.4rem; padding: 0; color: var(--accent); font-size: 0.9375rem; }
+.installed-here { max-width: 40rem; margin-top: 2rem; }
+.installed-here > button { margin-top: 0.6rem; }

@@ -1,6 +1,10 @@
 //! Conectar una máquina: una orden que se pega en ella y ya envía su estado y lo que tiene en marcha.
 use leptos::{prelude::*, task::spawn_local};
-use siurell_shared::{IMAGE, Token, TokenCreate};
+use siurell_shared::{Host, IMAGE, Token, TokenCreate};
+use wasm_bindgen::JsCast;
+use web_sys::HtmlDetailsElement;
+
+use super::ssh::{OverSsh, Task};
 
 use crate::{
     store::use_store,
@@ -59,11 +63,8 @@ pub fn Commands(secret: String) -> impl IntoView {
             let direct = direct.clone();
             move || view! {
                 <Command text=direct.clone() label="Command for Linux" />
-                <p class="note">
-                    "For any Linux with systemd. It installs a small "
-                    <a href="/agent.sh" target="_blank" rel="external">"script"</a>
-                    " that only reads, and opens no ports. To take it away, run it with --remove."
-                </p>
+                <p class="note">"For any Linux with systemd."</p>
+                <details class="more"><summary>"What it installs"</summary><WhatGoesIn /></details>
             }
         }>
             <Command text=contained.clone() label="Command for Docker" />
@@ -72,18 +73,105 @@ pub fn Commands(secret: String) -> impl IntoView {
     }
 }
 
-/// Crea una clave para esta máquina al abrirse y enseña qué pegar en ella.
+/// Un archivo público del servidor, para leerlo aquí mismo antes de instalar nada.
+#[component]
+pub fn Source(path: &'static str, title: &'static str) -> impl IntoView {
+    let text = RwSignal::new(None::<String>);
+    let load = move |ev: leptos::ev::Event| {
+        let opened = ev.current_target().is_some_and(|el| el.unchecked_into::<HtmlDetailsElement>().open());
+        if !opened || text.with_untracked(Option::is_some) {
+            return;
+        }
+        spawn_local(async move {
+            let answer = async { gloo_net::http::Request::get(path).send().await?.text().await };
+            text.try_set(Some(answer.await.unwrap_or_else(|_| "It couldn't be loaded. Try again.".into())));
+        });
+    };
+    view! {
+        <details class="more" on:toggle=load>
+            <summary>{title}</summary>
+            <pre class="source" tabindex="0"><code>{move || text.get().unwrap_or_else(|| "Loading…".into())}</code></pre>
+        </details>
+    }
+}
+
+/// Qué deja el instalador en una máquina, archivo por archivo. Tiene que decir lo mismo que `install.sh`.
+#[component]
+pub fn WhatGoesIn() -> impl IntoView {
+    const FILES: [(&str, &str); 4] = [
+        ("/usr/local/bin/siurell-agent", "The script, about 300 lines you can read below."),
+        (
+            "/etc/siurell.env",
+            "The address of Siurell and a key that only works for this machine. Only root can read it.",
+        ),
+        (
+            "siurell-agent.service",
+            "Every 10 seconds it sends processor, memory, disks, temperature and network. It runs as a user without permissions.",
+        ),
+        (
+            "siurell-services.service",
+            "Every minute it sends which containers and services are running, and how long they take to answer. It runs as root, \
+             because Docker requires it, with the system read-only.",
+        ),
+    ];
+    let files = FILES.map(|(file, about)| view! { <li><code>{file}</code><p>{about}</p></li> });
+    view! {
+        <ul class="goes-in" role="list">{files.collect_view()}</ul>
+        <p class="note">"Nothing else changes. It opens no ports and takes no orders: it only sends."</p>
+        <Source path="/agent.sh" title="Read the script" />
+        <Source path="/install.sh" title="Read the installer" />
+    }
+}
+
+/// Lo que lleva una máquina que ya está conectada, y cómo quitárselo.
+#[component]
+pub fn InstalledHere(#[prop(into)] host: Signal<Option<Host>>, removing: RwSignal<bool>) -> impl IntoView {
+    let origin = location().origin().unwrap_or_default();
+    let command = format!("curl -fsSL {origin}/install.sh | sudo sh -s -- --remove");
+    view! {
+        <details class="more installed-here">
+            <summary>"What Siurell has installed here"</summary>
+            <WhatGoesIn />
+            <h3>"Take it off"</h3>
+            <p>"Siurell can do it over SSH, or paste this on the machine:"</p>
+            <Command text=command label="Command to remove it" />
+            <p class="note">"If you connected it with the Docker command, it's all in one container: docker rm -f siurell-agent"</p>
+            <button class="quiet" on:click=move |_| removing.set(true)>"Take it off over SSH"</button>
+        </details>
+        <Modal open=removing title="Take the script off">
+            {host.get_untracked().map(|host| view! { <OverSsh host task=Task::Remove open=removing /> })}
+        </Modal>
+    }
+}
+
+/// Conectar una que ya está en el dashboard.
 #[component]
 pub fn ConnectHost(
     open: RwSignal<bool>,
-    #[prop(into)] host: Signal<Option<(String, String)>>,
+    #[prop(into)] host: Signal<Option<Host>>,
+    /// Pegando una orden, en vez de por SSH. Crea una clave: solo si se elige.
+    by_hand: RwSignal<bool>,
 ) -> impl IntoView {
     let title = Signal::derive(move || {
-        host.with(|host| host.as_ref().map(|(_, name)| format!("Connect {name}"))).unwrap_or_default()
+        host.with(|host| host.as_ref().map(|host| format!("Connect {}", host.name))).unwrap_or_default()
     });
-    view! { <Modal open title>{move || host.get().map(|(id, _)| view! { <Connecting id open /> })}</Modal> }
+    view! {
+        <Modal open title>
+            {move || host.get().map(|host| {
+                let id = StoredValue::new(host.id.clone());
+                view! {
+                    <Show when=move || by_hand.get() fallback=move || view! {
+                        <OverSsh host=host.clone() task=Task::Connect open by_hand other="Paste a command instead" />
+                    }>
+                        <Connecting id=id.get_value() open />
+                    </Show>
+                }
+            })}
+        </Modal>
+    }
 }
 
+/// Crea una clave para esta máquina al abrirse y enseña qué pegar en ella.
 #[component]
 fn Connecting(id: String, open: RwSignal<bool>) -> impl IntoView {
     let store = use_store();

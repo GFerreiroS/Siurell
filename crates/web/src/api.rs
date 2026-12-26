@@ -12,6 +12,8 @@ use crate::store::Store;
 const TIMEOUT_MS: u32 = 15_000;
 /// Medir el disco escribe y lee 64 MiB, y otras veces el servidor pregunta fuera.
 const SLOW_TIMEOUT_MS: u32 = 60_000;
+/// Entrar en otra máquina e instalar.
+const SSH_TIMEOUT_MS: u32 = 180_000;
 /// Subir una copia por una Wi-Fi mala.
 const BACKUP_TIMEOUT_MS: u32 = 1_800_000;
 
@@ -87,6 +89,7 @@ impl Store {
             || path.starts_with("/places");
         let timeout = match path {
             "/backup" => BACKUP_TIMEOUT_MS,
+            _ if path.starts_with("/ssh/") => SSH_TIMEOUT_MS,
             _ if slow => SLOW_TIMEOUT_MS,
             _ => TIMEOUT_MS,
         };

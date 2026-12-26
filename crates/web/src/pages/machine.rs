@@ -8,6 +8,7 @@ use siurell_shared::{Machine, MachineReport};
 
 use super::{
     charts::{Charts, Kind, Metric},
+    connect::InstalledHere,
     info::{InfoPanel, Now},
     system::duration,
 };
@@ -60,12 +61,16 @@ fn Status(id: String) -> impl IntoView {
         }
     });
 
-    let name = Memo::new(move |_| {
+    let removing = RwSignal::new(false);
+    let given = id.clone();
+    let host = Memo::new(move |_| {
+        store.overview.with(|o| o.iter().flat_map(|o| &o.hosts).find(|h| h.id == id).cloned())
+    });
+    let name =
+        Memo::new(move |_| host.with(|h| h.as_ref().map_or_else(|| given.clone(), |h| h.name.clone())));
+    let own = Memo::new(move |_| {
         store.overview.with(|o| {
-            o.iter()
-                .flat_map(|o| &o.hosts)
-                .find(|h| h.id == id)
-                .map_or_else(|| id.clone(), |h| h.name.clone())
+            o.as_ref().is_some_and(|o| o.own_host == host.with(|h| h.as_ref().map(|h| h.id.clone())))
         })
     });
     let report = Memo::new(move |_| machine.with(|m| m.as_ref().and_then(|m| m.report.clone())));
@@ -102,7 +107,7 @@ fn Status(id: String) -> impl IntoView {
             {move || error.get().map(|error| view! { <p class="form-error" role="alert">{error}</p> })}
             <Show when=move || machine.with(|m| m.as_ref().is_some_and(|m| m.report.is_none()))>
                 <p>"This machine doesn't send its status yet. A small script installed on it does that."</p>
-                <p><A href="/api#maquinas" attr:class="button">"See how to install it"</A></p>
+                <p><A href="/hosts" attr:class="button">"Connect it from Machines"</A></p>
             </Show>
             <Show when=move || machine.with(Option::is_none) && error.with(Option::is_none)>
                 <p role="status">"Loading…"</p>
@@ -110,6 +115,10 @@ fn Status(id: String) -> impl IntoView {
             <Show when=move || has_report.get()>
                 <Charts samples cores metrics windows=WINDOWS history=history() />
                 <Details report history=history() />
+            </Show>
+            // Al quitarlo deja de llegar su estado: que no se lleve la ventana que lo cuenta.
+            <Show when=move || !own.get() && (has_report.get() || removing.get())>
+                <InstalledHere host removing />
             </Show>
         </section>
     }

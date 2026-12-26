@@ -33,9 +33,12 @@ prefer, set `SIURELL_SETUP: console` and create it with `docker exec -it siurell
 
 ## Add your other machines
 
-In the web app, go to **Machines**, add it and press **Connect**. It gives you one command to paste on that machine: one
-for any Linux with systemd, and another for Docker. From then on it sends its status and what runs on it. It opens
-no ports and needs none open: it is the machine that calls the dashboard.
+In the web app, go to **Machines** and press **Add machine**. Give it an address and a user, and Siurell signs in once
+over SSH, shows you what is running there and, if you say so, installs a [small script](agent/agent.sh) that sends
+the status of the machine and its services. Your password or key is used in that moment and never saved.
+
+If you'd rather not give it SSH, it also gives you one command to paste on the machine: one for any Linux with systemd,
+and another for Docker. Either way the script opens no ports and takes no orders: it only sends.
 
 Programs of your own can also report by themselves with a couple of lines and show any value you want on their card. See
 [Reporting from a machine or a program](docs/registration.md).
