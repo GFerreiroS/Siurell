@@ -5,6 +5,7 @@ mod auth;
 mod bench;
 mod components;
 mod db;
+mod demo;
 mod discord;
 mod docker;
 mod error;
@@ -148,13 +149,19 @@ async fn serve(db: db::Db, signals: db::Db, data_dir: PathBuf) -> Result<()> {
         }
     }
     tokio::spawn(monitor::run(state.clone()));
-    tokio::spawn(github::run(state.clone()));
-    tokio::spawn(today::run(state.clone()));
-    tokio::spawn(holidays::run(state.clone()));
+    if !demo::on() {
+        tokio::spawn(github::run(state.clone()));
+        tokio::spawn(today::run(state.clone()));
+        tokio::spawn(holidays::run(state.clone()));
+    }
     if components::appliance() {
         tokio::spawn(components::run(state.clone()));
     }
-    let app = app::router(state, &web_dir);
+    let app = if demo::on() {
+        demo::router(state, web_dir, env::temp_dir().join("siurell-visitors"))?
+    } else {
+        app::router(state, &web_dir)
+    };
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
         if let Err(err) = memory.fill(&db).await {

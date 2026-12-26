@@ -4,6 +4,9 @@ use std::{io::Read, sync::LazyLock, time::Duration};
 use serde_json::Value;
 use ureq::{Agent, ResponseExt, tls::TlsConfig};
 
+// En la demo cualquiera escribe direcciones: desde ella no se pregunta a nadie.
+use crate::demo;
+
 /// Una lista de versiones con sus notas puede ser larga.
 const MAX_RESPONSE: u64 = 8 << 20;
 
@@ -49,6 +52,9 @@ pub struct Page {
 
 /// El principio de una página, conteste lo que conteste. `None` si no hay nadie.
 pub async fn page(url: String, max: u64) -> Option<Page> {
+    if demo::on() {
+        return None;
+    }
     let work = move || {
         let mut response = LOCAL.get(&url).call().ok()?;
         let (status, url) = (response.status().as_u16(), response.get_uri().to_string());
@@ -62,6 +68,9 @@ pub async fn page(url: String, max: u64) -> Option<Page> {
 
 /// Un archivo de internet que no pasa de `max`.
 pub async fn file(url: String, max: u64) -> Option<Vec<u8>> {
+    if demo::on() {
+        return None;
+    }
     let work = move || {
         let mut response = AGENT.get(&url).call().ok().filter(|response| response.status() == 200)?;
         response.body_mut().with_config().limit(max).read_to_vec().ok()
@@ -93,6 +102,9 @@ fn decode(body: Vec<u8>) -> String {
 }
 
 async fn request(url: String, accept: &'static str, post: Option<Value>) -> Result<String, Failure> {
+    if demo::on() {
+        return Err(Failure { status: None, retry_after: None });
+    }
     let result = tokio::task::spawn_blocking(move || {
         let sent = match post {
             Some(body) => AGENT.post(&url).config().max_redirects(0).build().send_json(body),

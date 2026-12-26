@@ -72,6 +72,49 @@ pub async fn refresh_weather(state: &AppState, place: Place) -> bool {
     }
 }
 
+/// El de la demo, que no pregunta a nadie: un día de invierno con algo de lluvia por la tarde.
+pub async fn invent(state: &AppState) {
+    let Ok(Some(place)) = place(&state.db).await else { return };
+    let now = crate::memory::now();
+    let hour = |at: i64| {
+        let time = at.rem_euclid(86_400) / 3600;
+        let wet = (15..19).contains(&time);
+        Hour {
+            at,
+            temp: 11.0 + 4.0 * ((time as f64 - 14.0) / 24.0 * std::f64::consts::TAU).cos(),
+            code: if wet { 61 } else { [0, 2, 1][(time / 8) as usize] },
+            sunny: (8..18).contains(&time),
+            rain: Some(if wet { 70 } else { 10 }),
+        }
+    };
+    let midnight = now - now.rem_euclid(86_400);
+    let days = [
+        (2, 7.0, 15.0, 70),
+        (1, 6.0, 16.0, 10),
+        (0, 5.0, 17.0, 0),
+        (3, 8.0, 15.0, 20),
+        (61, 9.0, 13.0, 80),
+        (80, 8.0, 14.0, 55),
+        (1, 6.0, 15.0, 5),
+    ];
+    let days = days.into_iter().zip(0..).map(|((code, min, max, rain), n)| Day {
+        at: midnight + n * 86_400,
+        code,
+        min,
+        max,
+        rain: Some(rain),
+    });
+    let weather = Weather {
+        at: now,
+        utc_offset: 0,
+        now: hour(now),
+        feels: hour(now).temp - 1.5,
+        hours: (0..HOURS as i64).map(|n| hour(now - now % 3600 + n * 3600)).collect(),
+        days: days.collect(),
+    };
+    state.today.0.lock().await.weather = Some((place, weather));
+}
+
 pub fn explain(err: &Failure) -> String {
     match err.status {
         Some(status) => format!("The weather service answered with error {status}."),

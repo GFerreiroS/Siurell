@@ -22,6 +22,24 @@ pub async fn open_signals(path: &Path) -> Result<Db, sqlx::Error> {
     open_with(path, SqliteSynchronous::Normal, 1).await
 }
 
+/// Lo que puede crecer la copia de un visitante de la demo, en páginas de 4 KiB.
+const COPY_GROWTH: i64 = 4096;
+
+/// Una copia de `db` para un visitante de la demo. Se borra con él: no hace falta que resista un corte de luz.
+pub async fn open_copy(db: &Db, path: &Path) -> Result<Db, sqlx::Error> {
+    let target = path.to_str().unwrap_or_default();
+    sqlx::query("VACUUM INTO ?").bind(target).execute(db).await?;
+    let pages: i64 = sqlx::query_scalar("PRAGMA page_count").fetch_one(db).await?;
+    let options = SqliteConnectOptions::new()
+        .filename(path)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Memory)
+        .synchronous(SqliteSynchronous::Off)
+        .busy_timeout(Duration::from_secs(5))
+        .pragma("max_page_count", (pages + COPY_GROWTH).to_string());
+    connect(options, 1).await
+}
+
 async fn open_with(path: &Path, synchronous: SqliteSynchronous, connections: u32) -> Result<Db, sqlx::Error> {
     // Contiene la contraseña cifrada y las sesiones. SQLite da a -wal y -shm los permisos de este archivo.
     OpenOptions::new().append(true).create(true).mode(0o600).open(path)?;

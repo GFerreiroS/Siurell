@@ -6,5 +6,6 @@ dist
 docs/*
 !docs/registration.md
 !docs/openapi.yaml
-scripts
+scripts/*
+!scripts/demo.py
 tests

@@ -65,6 +65,18 @@ pub fn App() -> impl IntoView {
         });
     };
     load();
+    // En la demo no hay nada que escribir para entrar: al salir, o si su copia ha caducado, se empieza otra.
+    Effect::new(move |demo: Option<bool>| {
+        let demo = demo.unwrap_or_default();
+        let (inside, now) = store.session.with(|s| {
+            let s = s.as_ref();
+            (s.is_none_or(|s| s.authenticated), s.is_some_and(|s| s.demo))
+        });
+        if !inside && demo {
+            load();
+        }
+        demo || now
+    });
     let logged = Memo::new(move |_| store.session.with(|s| s.as_ref().map(|s| s.authenticated)));
 
     view! {
@@ -98,6 +110,16 @@ fn Shell() -> impl IntoView {
     provide_context(Reachability::start());
     let look = use_look();
     spawn_local(async move { look.load().await });
+    // Una vez por pestaña.
+    let storage = window().session_storage().ok().flatten();
+    let told = storage.as_ref().is_some_and(|s| s.get_item("demo").ok().flatten().is_some());
+    if store.demo() && !told {
+        storage.inspect(|s| drop(s.set_item("demo", "told")));
+        store.notify_long(
+            "This is a demo with made-up machines. Change whatever you want: only you see it, and it's deleted when \
+             you leave. Its password is demo-password.",
+        );
+    }
     spawn_local_scoped_with_cancellation(async move {
         store.refresh().await;
         loop {
@@ -273,8 +295,11 @@ fn Side(page: NodeRef<html::Div>) -> impl IntoView {
     let store = use_store();
     let content = move || {
         let section = SECTIONS.iter().find(|s| Some(s.path) == section.get())?;
-        let tabs =
-            section.tabs.iter().filter(move |(_, path)| *path != "/system/software" || store.appliance());
+        let tabs = section.tabs.iter().filter(move |(_, path)| match *path {
+            "/system/software" => store.appliance(),
+            "/system" => !store.demo(),
+            _ => true,
+        });
         let links = tabs.map(|(name, path)| {
             // Lo que hay dentro de una pestaña también es suyo: `/hosts/orion`.
             let here = move || {

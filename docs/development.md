@@ -13,7 +13,8 @@ cargo build --release -p siurell-server
 scripts/demo.py   # http://127.0.0.1:8090, password "demo-password"
 ```
 
-`scripts/demo.py` fills it with made-up machines and services in a temporary folder. To start empty:
+`scripts/demo.py` fills it with made-up machines and services in a temporary folder. To open one to visitors, each with
+their own copy, see [`demo/compose.yaml`](../demo/compose.yaml). To start empty:
 
 ```sh
 mkdir -p /tmp/siurell

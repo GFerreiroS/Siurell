@@ -5,6 +5,8 @@
     scripts/demo.py            # http://127.0.0.1:8090, password "demo-password"
 
 Everything lives in a temporary folder that is deleted on exit (Ctrl+C).
+
+With --public it is the demo that anyone can visit: see demo/compose.yaml.
 """
 
 import argparse
@@ -60,6 +62,16 @@ SERVICES = [
     ("cloud", "Caddy", 0, None, 0, 0, "Web server"),
 ]
 
+# Their logos in dashboardicons.com. Without --icons, Siurell finds them on its own.
+ICONS = {
+    "Paperless-ngx": "paperless-ngx",
+    "code-server": "coder",
+    "Zigbee2MQTT": "zigbee2mqtt",
+    "PostgreSQL": "postgresql",
+    "Mosquitto": "mqtt",
+    "Nightly backup": None,
+}
+
 INFO = {
     "Jellyfin": {"Playing": 2, "Movies": 846, "Shows": 97, "Transcoding": "35%"},
     "Immich": {"Photos": 48210, "Videos": 3127, "Storage": "412 / 931 GB"},
@@ -104,6 +116,23 @@ class Api:
         except urllib.error.HTTPError as error:
             raise SystemExit(f"{method} {path}: {error.code} {error.read().decode()}")
         return json.loads(text) if text else None
+
+    def upload(self, path, data):
+        headers = {"Content-Type": "application/octet-stream", "X-CSRF-Token": self.csrf}
+        self.open(urllib.request.Request(f"{self.base}/api/v1{path}", data, headers, method="PUT"), timeout=30).close()
+
+
+def icon(name):
+    return ICONS.get(name, name.lower().replace(" ", "-"))
+
+
+def fetch_icons(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for _, name, *_ in SERVICES:
+        if icon(name):
+            url = f"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/{icon(name)}.png"
+            with urllib.request.urlopen(url, timeout=30) as response:
+                (folder / f"{icon(name)}.png").write_bytes(response.read())
 
 
 def iso(at):
@@ -205,7 +234,12 @@ def main():
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--binary", default=str(ROOT / "target/release/siurell"))
     parser.add_argument("--web", default=str(ROOT / "dist"))
+    parser.add_argument("--public", metavar="URL", help="open it to visitors at this address, each with their own copy")
+    parser.add_argument("--icons", type=pathlib.Path, help="folder with the logos, if it can't reach the internet")
+    parser.add_argument("--fetch-icons", type=pathlib.Path, metavar="FOLDER", help="save the logos there and exit")
     args = parser.parse_args()
+    if args.fetch_icons:
+        return fetch_icons(args.fetch_icons)
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
 
     data = pathlib.Path(tempfile.mkdtemp(prefix="siurell-demo-"))
@@ -224,7 +258,7 @@ def main():
             if child.poll() is not None:
                 raise SystemExit("Siurell didn't start. Is the port taken?")
             try:
-                urllib.request.urlopen(f"{base}/api/v1/session", timeout=2).close()
+                urllib.request.urlopen(f"{base}/healthz", timeout=2).close()
                 return child
             except OSError:
                 time.sleep(0.1)
@@ -248,9 +282,13 @@ def main():
         for host, name, page, section, favourite, _, description in SERVICES:
             slug = name.lower().replace(" ", "-")
             url = f"http://{slug}.localhost:{args.port + 1}/" if page else None
+            if page and args.public:
+                url = f"{args.public.rstrip('/')}/example/{slug}"
             body = {"host_id": host, "id": slug, "name": name, "url": url, "description": description}
             ids[name] = api("POST", "/services", body)["id"]
             api("PATCH", f"/services/{host}/{ids[name]}", {"favorite": bool(favourite), "section": section})
+            if args.icons and icon(name):
+                api.upload(f"/services/{host}/{ids[name]}/icon", (args.icons / f"{icon(name)}.png").read_bytes())
         now = int(time.time())
 
         def day(offset):
@@ -267,10 +305,15 @@ def main():
             event = {"title": title, "all_day": not hours, "start": start_at, "end": end_at, "repeat": "never", "zone": "Europe/Lisbon"}
             api("POST", "/calendar/events", event)
         api("PUT", "/weather", {"name": "Lisbon", "region": "Portugal", "latitude": 38.72, "longitude": -9.13})
-        api("PUT", "/holidays", {"country": "PT"})
-        time.sleep(8)  # the logos arrive on their own
+        if not args.icons:
+            api("PUT", "/holidays", {"country": "PT"})
+        if not args.icons:
+            time.sleep(8)  # the logos arrive on their own
         stop(child)
         history(next(data.glob("*.db")), ids, now)
+        if args.public:
+            environment |= {"SIURELL_DEMO": "1", "SIURELL_SSH": "off", "SIURELL_LISTEN": f"0.0.0.0:{args.port}"}
+            environment |= {k: v for k, v in os.environ.items() if k == "SIURELL_TRUSTED_PROXIES"}
         child = start()
         print(f"{base}  password: {PASSWORD}  (Ctrl+C to stop)", flush=True)
         while child.poll() is None:

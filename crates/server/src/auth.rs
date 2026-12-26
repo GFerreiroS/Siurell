@@ -34,6 +34,7 @@ use tokio::{sync::Semaphore, task};
 use crate::{
     app::AppState,
     db::Db,
+    demo,
     error::{ApiError, ApiJson, ApiResult},
 };
 use limiter::{Limiter, Who};
@@ -85,6 +86,21 @@ pub async fn set_password(db: &Db, password: &str) -> Result<(), ApiError> {
     save_password(db, password, None).await
 }
 
+/// Un visitante de la demo, sin contraseña. Devuelve su sesión, la cabecera `Cookie` que la lleva y la `Set-Cookie`.
+pub async fn enter_demo(db: &Db, client: &Client) -> ApiResult<(String, (String, String))> {
+    sqlx::query("DELETE FROM sessions").execute(db).await?;
+    let hash = password_hash(db).await?.ok_or_else(|| ApiError::internal("the demo has no password"))?;
+    let (token, _) = create_session(db, &hash, client).await?;
+    let (_, set) = client.cookie(COOKIE, &token, COOKIE_MAX_AGE);
+    let cookie = format!("{COOKIE}={token}");
+    Ok((token, (cookie, set)))
+}
+
+/// El valor de la cookie de sesión, sin comprobar.
+pub fn session_token(headers: &HeaderMap) -> Option<&str> {
+    cookie(headers, COOKIE)
+}
+
 /// Solo para pruebas: crea una sesión y devuelve (valor de la cabecera Cookie, token CSRF).
 #[cfg(test)]
 pub async fn test_session(db: &Db) -> (String, String) {
@@ -134,6 +150,7 @@ async fn session(
         needs_setup,
         setup_in_web: needs_setup && setup_in_web(),
         csrf_token: active.map(|s| s.csrf_token),
+        demo: demo::on(),
     };
     Ok((cookie, Json(session)))
 }

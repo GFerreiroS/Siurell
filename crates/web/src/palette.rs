@@ -229,6 +229,9 @@ fn Panel(open: RwSignal<bool>, store: Store) -> impl IntoView {
             if !o.as_ref().is_some_and(|o| o.appliance) {
                 found.retain(|entry| entry.target != Target::Page("/system/software".into()));
             }
+            if store.demo() {
+                found.retain(|entry| entry.target != Target::Page("/system".into()));
+            }
             if found.is_empty() && !query.trim().is_empty() {
                 found.push(web_entry(query.trim(), engine));
             }

@@ -15,6 +15,9 @@ pub struct Session {
     pub setup_in_web: bool,
     /// Solo con sesión iniciada.
     pub csrf_token: Option<String>,
+    /// Una copia de prueba, que se borra al irse.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub demo: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]

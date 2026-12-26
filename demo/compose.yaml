@@ -1,0 +1,29 @@
+# A public demo. Nobody signs in: each visitor gets a copy of made-up data that only they see, deleted when they leave.
+#
+#   docker compose -f demo/compose.yaml up -d --build
+#
+# It has no way out to the internet or to your network. Your reverse proxy has to join the "siurell-demo" network and
+# send your name for the demo to siurell-demo:8080.
+services:
+  demo:
+    build:
+      context: ..
+      dockerfile: demo/Dockerfile
+    container_name: siurell-demo
+    command: ["${DEMO_URL:?The address of the demo, such as https://demo.example.com}"]
+    restart: unless-stopped
+    environment:
+      SIURELL_TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+    networks: [demo]
+    read_only: true
+    tmpfs: ["/tmp:size=2g,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 200
+
+networks:
+  demo:
+    name: siurell-demo
+    internal: true

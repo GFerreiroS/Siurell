@@ -46,6 +46,11 @@ const MAX_TEXT: usize = 150;
 pub struct Live(Mutex<HashMap<String, VecDeque<(i64, MachineReport)>>>);
 
 impl Live {
+    /// Para quien entra en la demo: que no espere al siguiente aviso.
+    pub async fn copy(&self) -> Self {
+        Self(Mutex::new(self.0.lock().await.clone()))
+    }
+
     pub async fn forget(&self, host: &str) {
         self.0.lock().await.remove(host);
     }

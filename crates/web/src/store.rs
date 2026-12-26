@@ -94,6 +94,11 @@ impl Store {
         })
     }
 
+    /// Una demo pública: no enseña la máquina en la que funciona.
+    pub fn demo(self) -> bool {
+        self.session.with(|s| s.as_ref().is_some_and(|s| s.demo))
+    }
+
     /// Funciona dentro de una imagen propia: se sabe qué lleva.
     pub fn appliance(self) -> bool {
         self.overview.with(|o| o.as_ref().is_some_and(|o| o.appliance))
@@ -126,29 +131,33 @@ impl Store {
 
     /// Aviso breve: «Servicio guardado».
     pub fn notify(self, text: impl Into<String>) {
-        self.show(text.into(), false, None);
+        self.show(text.into(), false, None, 4);
+    }
+
+    /// Para lo que cuesta más leer.
+    pub fn notify_long(self, text: impl Into<String>) {
+        self.show(text.into(), false, None, 12);
     }
 
     /// Igual, con un botón para deshacerlo.
     pub fn notify_undo(self, text: impl Into<String>, undo: Undo) {
-        self.show(text.into(), false, Some(undo));
+        self.show(text.into(), false, Some(undo), 8);
     }
 
     pub fn notify_error(self, err: &ApiErr) {
-        self.show(err.message.clone(), true, None);
+        self.show(err.message.clone(), true, None, 8);
     }
 
     pub fn notify_text_error(self, text: String) {
-        self.show(text, true, None);
+        self.show(text, true, None, 8);
     }
 
-    fn show(self, text: String, error: bool, undo: Option<Undo>) {
+    fn show(self, text: String, error: bool, undo: Option<Undo>, secs: u64) {
         self.toasts.update_value(|n| *n += 1);
         let id = self.toasts.get_value();
-        let long = error || undo.is_some();
         self.toast.set(Some(Toast { id, text, error, undo }));
         spawn_local(async move {
-            sleep(Duration::from_secs(if long { 8 } else { 4 })).await;
+            sleep(Duration::from_secs(secs)).await;
             // Puede haber salido otro mientras tanto.
             if self.toast.with_untracked(|toast| toast.as_ref().is_some_and(|toast| toast.id == id)) {
                 self.toast.set(None);
