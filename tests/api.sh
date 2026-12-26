@@ -500,9 +500,11 @@ printf 'cine\\tjellyfin:10\\tUp 3 days\\t0.0.0.0:$puerto->80/tcp, [::]:$puerto->
 printf 'cola "x"\\tredis\\tUp 1 hour (unhealthy)\\t127.0.0.1:6379->6379/tcp\\n'
 FIN
 printf '#!/bin/sh\necho "minero.service loaded active running Mina cosas"\necho "ssh.service loaded active running SSH"\n' >"$tmp/bin/systemctl"
-chmod +x "$tmp/bin/docker" "$tmp/bin/systemctl"
+# Al terminar la primera vuelta el script se pone a esperar: ahí se para, tarde lo que tarde el equipo.
+printf '#!/bin/sh\nkill -PIPE "$PPID"\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin/docker" "$tmp/bin/systemctl" "$tmp/bin/sleep"
 encuentra() {
-	PATH=$tmp/bin:$PATH SIURELL_URL=$base SIURELL_TOKEN=$clave_lira timeout 4 sh "$tmp/agent.sh" --services >"$tmp/salida" 2>&1
+	PATH=$tmp/bin:$PATH SIURELL_URL=$base SIURELL_TOKEN=$clave_lira timeout 60 sh "$tmp/agent.sh" --services >"$tmp/salida" 2>&1
 	es "El script $1 sin quejarse" '' "$(cat "$tmp/salida")"
 }
 encuentra 'dice lo que hay en marcha'
