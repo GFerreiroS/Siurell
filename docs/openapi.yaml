@@ -780,6 +780,35 @@ paths:
         '422': { $ref: '#/components/responses/Validation' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /forgotten:
+    get:
+      tags: [Services]
+      operationId: listForgotten
+      summary: Deleted services that had registered themselves
+      responses:
+        '200':
+          description: If their machine keeps sending them, they are ignored.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Forgotten' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /forgotten/{host}/{id}:
+    delete:
+      tags: [Services]
+      operationId: letBack
+      summary: Let a deleted service back
+      description: It appears again the next time its machine sends it.
+      parameters:
+        - { name: host, in: path, required: true, schema: { $ref: '#/components/schemas/Slug' } }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Slug' } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /latency:
     post:
       tags: [Self-registration]
@@ -1971,6 +2000,18 @@ components:
         status: { type: string, enum: [unknown, online, offline, degraded, stale] }
         created: { type: boolean }
         last_seen: { type: [string, 'null'], format: date-time }
+        ignored:
+          type: boolean
+          description: The person deleted this service, so nothing was saved. Only present when `true`.
+    Forgotten:
+      type: object
+      required: [host_id, id, name, deleted_at, last_seen]
+      properties:
+        host_id: { $ref: '#/components/schemas/Slug' }
+        id: { $ref: '#/components/schemas/Slug' }
+        name: { $ref: '#/components/schemas/Name' }
+        deleted_at: { $ref: '#/components/schemas/Timestamp' }
+        last_seen: { type: [string, 'null'], format: date-time, description: Last time it was sent since then. }
     Token:
       type: object
       required: [id, host_id, created_at, last_used_at]

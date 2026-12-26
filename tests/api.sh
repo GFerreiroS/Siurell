@@ -518,6 +518,24 @@ admin PATCH /services/lira/cine "{\"url\":\"$base/healthz\"}"
 encuentra 'mide lo que tardan'
 admin GET /services/lira/cine/latency
 es 'Tiempo de respuesta' true "$(jq '.points[0].value | test("^[0-9]+ ms$")' "$tmp/cuerpo")"
+admin DELETE /services/lira/cine
+encuentra 'repite lo borrado'
+admin GET /found
+es 'Lo borrado no se vuelve a proponer' true "$(jq '.[] | select(.name == "cine") | .ignored' "$tmp/cuerpo")"
+admin DELETE /services/lira/web
+responde 'Borrar un servicio que se registra solo' 204
+maquina register '{"id":"web","name":"Web"}'
+es 'No vuelve, y su script no falla' '200 true' "$codigo $(jq -r .ignored "$tmp/cuerpo")"
+maquina heartbeat '{"id":"web"}'
+es 'Sus avisos tampoco' '200 true' "$codigo $(jq -r .ignored "$tmp/cuerpo")"
+admin GET /services/lira/web
+responde 'Sigue borrado' '404 not_found'
+admin GET /forgotten
+es 'Se sabe que lo sigue enviando' 'web string' "$(jq -r '.[0] | "\(.id) \(.last_seen | type)"' "$tmp/cuerpo")"
+admin DELETE /forgotten/lira/web
+responde 'Dejarlo volver' 204
+maquina register '{"id":"web","name":"Web"}'
+responde 'Ahora sí vuelve' 201
 admin DELETE "/tokens/$id_lira"
 responde 'Revocar la clave' 204
 maquina heartbeat '{"id":"web"}'

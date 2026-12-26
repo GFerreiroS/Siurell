@@ -102,6 +102,9 @@ curl -sS --fail-with-body --max-time 10 -H @- -H 'Content-Type: application/json
 Leaving a field out keeps its value and `null` clears it. A field that isn't in the table returns error 400. What
 the person decides in the dashboard (alias, favorite, archived, tags it has changed) is never touched.
 
+If the answer has `"ignored":true`, the person deleted that service in the dashboard and nothing was saved. It isn't an
+error: take it out of your script, or leave it. They can let it back from Settings.
+
 Icons: `server`, `database`, `hard-drive`, `container`, `box`, `cloud`, `globe`, `network`, `router`,
 `wifi`, `cpu`, `monitor`, `activity`, `chart`, `thermometer`, `bell`, `shield`, `lock`, `key`, `zap`,
 `git-branch`, `code`, `terminal`, `bug`, `wrench`, `bot`, `folder`, `file-text`, `archive`, `download`,

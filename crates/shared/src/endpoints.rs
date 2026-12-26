@@ -318,6 +318,22 @@ pub const ENDPOINTS: &[Endpoint] = &[
     ),
     endpoint(
         Admin,
+        "GET",
+        "/api/v1/forgotten",
+        "List deleted services",
+        "Those that had registered themselves. If their machine keeps sending them they are ignored; last_seen says when it last did.",
+        "",
+    ),
+    endpoint(
+        Admin,
+        "DELETE",
+        "/api/v1/forgotten/{host}/{id}",
+        "Let a deleted service back",
+        "It appears again the next time its machine sends it.",
+        "",
+    ),
+    endpoint(
+        Admin,
         "POST",
         "/api/v1/lookup",
         "See what is at an address",

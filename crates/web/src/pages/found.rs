@@ -6,10 +6,17 @@ use leptos::{
     prelude::*,
     task::{spawn_local, spawn_local_scoped_with_cancellation},
 };
-use siurell_shared::{FoundAdd, FoundIgnore, FoundKind, Proposal, Service};
+use siurell_shared::{Forgotten, FoundAdd, FoundIgnore, FoundKind, Proposal, Service};
 
-use super::services::logic::{count, short_address};
-use crate::{icons::Icon, store::use_store, ui::Modal};
+use super::{
+    info::Now,
+    services::logic::{count, short_address},
+};
+use crate::{
+    icons::Icon,
+    store::{Store, use_store},
+    ui::Modal,
+};
 
 const REFRESH: Duration = Duration::from_secs(20);
 
@@ -59,6 +66,68 @@ pub fn IgnoredSection() -> impl IntoView {
             </section>
         </Show>
     }
+}
+
+/// Los borrados que se registraban solos. Aquí se ve si su máquina los sigue enviando.
+#[component]
+pub fn DeletedSection() -> impl IntoView {
+    let store = use_store();
+    let now = Now::start();
+    let list = RwSignal::new(store.last::<Vec<Forgotten>>("/forgotten").unwrap_or_default());
+    let load = move || async move {
+        if let Ok(new) = store.get::<Vec<Forgotten>>("/forgotten").await {
+            list.try_set(new);
+        }
+    };
+    spawn_local(load());
+    let row = move |gone: Forgotten| {
+        let host = host_name(store, &gone.host_id);
+        let about = match gone.last_seen.clone() {
+            Some(at) => {
+                view! { {host.clone()} " still sends it: last time, " {move || now.since(&at)} }.into_any()
+            }
+            None => view! { {format!("{host} hasn't sent it since you deleted it")} }.into_any(),
+        };
+        let label = format!("Let {} back", gone.name);
+        let path = format!("/forgotten/{}/{}", gone.host_id, gone.id);
+        let back = move |_| {
+            let path = path.clone();
+            spawn_local(async move {
+                match store.delete(&path).await {
+                    Ok(()) => store.notify("It will appear the next time its machine sends it"),
+                    Err(err) => store.notify_error(&err),
+                }
+                load().await;
+            });
+        };
+        view! {
+            <li>
+                <div><strong>{gone.name}</strong><p>{about}</p></div>
+                <button class="quiet" aria-label=label on:click=back>"Let it back"</button>
+            </li>
+        }
+    };
+    view! {
+        <Show when=move || !list.read().is_empty()>
+            <section class="settings-section">
+                <div>
+                    <h2>"Deleted services"</h2>
+                    <p>
+                        "You deleted them, so what their machine sends about them is ignored. To stop it at the source, "
+                        "take them out of the script that sends them."
+                    </p>
+                </div>
+                <ul class="settings-tokens" role="list">{move || list.get().into_iter().map(row).collect_view()}</ul>
+            </section>
+        </Show>
+    }
+}
+
+fn host_name(store: Store, id: &str) -> String {
+    store.overview.with(|o| {
+        let host = o.iter().flat_map(|o| &o.hosts).find(|h| h.id == id);
+        host.map_or_else(|| id.to_string(), |h| h.name.clone())
+    })
 }
 
 /// Una línea en la página de servicios que abre la lista. Si no hay nada nuevo, no está.
@@ -136,12 +205,6 @@ pub fn FoundNotice() -> impl IntoView {
             busy.try_set(false);
         });
     };
-    let host_name = move |id: &str| {
-        store.overview.with(|o| {
-            let host = o.iter().flat_map(|o| &o.hosts).find(|h| h.id == id);
-            host.map_or_else(|| id.to_string(), |h| h.name.clone())
-        })
-    };
     let fresh = Memo::new(move |_| found.with(|found| found.iter().filter(|p| !p.ignored).count()));
     let hidden = Memo::new(move |_| found.with(|found| found.iter().filter(|p| p.ignored).count()));
     let lines = move |show_ignored: bool| {
@@ -152,7 +215,7 @@ pub fn FoundNotice() -> impl IntoView {
                 FoundKind::Docker => ("container", "Docker"),
                 FoundKind::System => ("server", "System"),
             };
-            let place = format!("{} · {}", host_name(&proposal.host_id), kind.1);
+            let place = format!("{} · {}", host_name(store, &proposal.host_id), kind.1);
             let about = proposal.url.as_deref().map(short_address).unwrap_or_else(|| proposal.about.clone());
             let (name, title) = (proposal.title.clone(), format!("{}: {}", proposal.name, proposal.about));
             let (one, other) = (proposal.clone(), proposal);

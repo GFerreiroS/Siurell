@@ -10,7 +10,10 @@ use axum::{
 use siurell_shared::MAX_IMAGE;
 use tokio::time::timeout;
 
-use super::services::{self, Key};
+use super::{
+    forgotten,
+    services::{self, Key},
+};
 use crate::{
     app::AppState,
     auth::{Admin, Machine, sha256_hex},
@@ -87,7 +90,11 @@ async fn send(
     image: Image,
 ) -> ApiResult<StatusCode> {
     let Path(id) = id.map_err(|_| ApiError::bad_request("The service path isn't valid."))?;
-    save(&state, &Key { host: machine.host_id, id }, image, false).await
+    let key = Key { host: machine.host_id, id };
+    if forgotten::still_sent(&mut *state.signals.acquire().await?, &key).await? {
+        return Ok(StatusCode::NO_CONTENT);
+    }
+    save(&state, &key, image, false).await
 }
 
 async fn choose(_: Admin, key: Key, State(state): State<AppState>, image: Image) -> ApiResult<StatusCode> {

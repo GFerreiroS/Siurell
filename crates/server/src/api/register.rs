@@ -13,7 +13,7 @@ use siurell_shared::{
 use sqlx::{AssertSqlSafe, Row, SqliteConnection, sqlite::SqliteRow};
 
 use super::{
-    info,
+    forgotten, info,
     services::{self, Key},
 };
 use crate::{
@@ -73,6 +73,10 @@ async fn register(
     };
 
     let mut tx = state.signals.begin_with("BEGIN IMMEDIATE").await?;
+    if forgotten::still_sent(&mut tx, &key).await? {
+        tx.commit().await?;
+        return Ok((StatusCode::OK, Json(ignored(key))));
+    }
     let created =
         sqlx::query("INSERT INTO services (host_id, id, name) VALUES (?, ?, '') ON CONFLICT DO NOTHING")
             .bind(&key.host)
@@ -138,6 +142,10 @@ async fn heartbeat(
     let key = Key { host: machine.host_id, id: beat.id };
 
     let mut tx = state.signals.begin_with("BEGIN IMMEDIATE").await?;
+    if forgotten::still_sent(&mut tx, &key).await? {
+        tx.commit().await?;
+        return Ok(Json(ignored(key)));
+    }
     let mut service = services::find(&mut tx, &key.host, &key.id).await?;
     if version.is_some() && version != service.version {
         service.version = version;
@@ -185,6 +193,19 @@ fn registered(service: Service, created: bool) -> Registered {
         status: service.status,
         created,
         last_seen: service.last_seen,
+        ignored: false,
+    }
+}
+
+/// Lo que se contesta por un servicio borrado. No es un error: quien lo envía no ha hecho nada mal.
+fn ignored(key: Key) -> Registered {
+    Registered {
+        id: key.id,
+        host_id: key.host,
+        status: Status::Unknown,
+        created: false,
+        last_seen: None,
+        ignored: true,
     }
 }
 

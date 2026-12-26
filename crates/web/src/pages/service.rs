@@ -377,7 +377,7 @@ fn ServiceForm(start: Service, is_new: bool) -> impl IntoView {
             {about.map(|about| view! { <p class="note service-about">{about}</p> })}
         </form>
         <Confirm open=deleting title=format!("Delete “{title}”?") action="Delete" on_confirm=delete
-            message="This deletes everything the dashboard keeps about this service: address, tags, alias and other data. The service will keep running on its machine. This can't be undone; if you just want it out of sight, archive it." />
+            message="This deletes everything the dashboard keeps about this service: address, tags, alias and other data. The service will keep running on its machine, and if the machine keeps sending it, it won't come back: you can let it from Settings. This can't be undone; if you just want it out of sight, archive it." />
     }
 }
 

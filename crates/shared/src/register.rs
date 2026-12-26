@@ -58,6 +58,20 @@ pub struct Registered {
     pub status: Status,
     pub created: bool,
     pub last_seen: Option<String>,
+    /// La persona lo ha borrado en la web: no se guarda nada de lo enviado.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ignored: bool,
+}
+
+/// `GET /api/v1/forgotten`: un servicio borrado que su máquina puede seguir enviando.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Forgotten {
+    pub host_id: String,
+    pub id: String,
+    pub name: String,
+    pub deleted_at: String,
+    /// La última vez que lo ha enviado desde entonces.
+    pub last_seen: Option<String>,
 }
 
 /// Clave de una máquina (`GET /api/v1/tokens`).

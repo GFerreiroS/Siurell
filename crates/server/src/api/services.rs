@@ -8,9 +8,11 @@ use axum::{
 use serde_json::json;
 use siurell_shared::{
     Layout, MAX_NAME, MAX_NETWORK, MAX_SECTION, MAX_SLUG, MAX_TEXT, Service, ServiceCreate, ServicePatch,
+    Source,
 };
 use sqlx::{AssertSqlSafe, Row, SqliteConnection, sqlite::SqliteRow};
 
+use super::found;
 use crate::{
     app::AppState,
     auth::Admin,
@@ -234,14 +236,41 @@ pub fn describe(service: &mut Service, patch: &mut ServicePatch) -> ApiResult<()
 }
 
 async fn remove(_: Admin, key: Key, State(state): State<AppState>) -> ApiResult<StatusCode> {
+    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    let service = find(&mut tx, &key.host, &key.id).await?;
+    // Su máquina no sabe que se ha borrado: que no vuelva solo.
+    if service.source == Source::Api {
+        sqlx::query("INSERT INTO forgotten (host_id, id, name) VALUES (?, ?, ?)")
+            .bind(&key.host)
+            .bind(&key.id)
+            .bind(service.title())
+            .execute(&mut *tx)
+            .await?;
+    }
+    let mut links = found::seen_as(&state, &service).await;
+    links.extend(
+        sqlx::query_scalar::<_, Option<String>>("SELECT found FROM services WHERE host_id = ? AND id = ?")
+            .bind(&key.host)
+            .bind(&key.id)
+            .fetch_one(&mut *tx)
+            .await?,
+    );
+    for link in links {
+        sqlx::query("INSERT INTO found_ignored (host_id, key) VALUES (?, ?) ON CONFLICT DO NOTHING")
+            .bind(&key.host)
+            .bind(link)
+            .execute(&mut *tx)
+            .await?;
+    }
     // Las preferencias se borran en cascada.
-    let deleted = sqlx::query("DELETE FROM services WHERE host_id = ? AND id = ?")
+    sqlx::query("DELETE FROM services WHERE host_id = ? AND id = ?")
         .bind(&key.host)
         .bind(&key.id)
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     state.memory.forget(&key).await;
-    if deleted.rows_affected() == 0 { Err(not_found()) } else { Ok(StatusCode::NO_CONTENT) }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Alguien lo ha abierto desde la web.

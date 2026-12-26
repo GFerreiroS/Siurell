@@ -2,6 +2,7 @@
 pub mod backup;
 pub mod calendar;
 pub mod events;
+pub mod forgotten;
 pub mod found;
 pub mod hosts;
 pub mod icons;
@@ -33,6 +34,7 @@ pub fn routes() -> Router<AppState> {
         .merge(backup::routes())
         .merge(calendar::routes())
         .merge(events::routes())
+        .merge(forgotten::routes())
         .merge(found::routes())
         .merge(hosts::routes())
         .merge(icons::routes())

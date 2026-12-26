@@ -13,7 +13,7 @@ use web_sys::HtmlElement;
 use super::{
     appearance::{Formats, Logos},
     connect::Commands,
-    found::IgnoredSection,
+    found::{DeletedSection, IgnoredSection},
     holidays::HolidaySection,
     services::{
         groups::{GroupList, Kind},
@@ -68,6 +68,7 @@ pub fn ServiceSettings() -> impl IntoView {
         </section>
         <Logos />
         <IgnoredSection />
+        <DeletedSection />
     }
 }
 

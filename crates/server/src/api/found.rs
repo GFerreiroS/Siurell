@@ -235,13 +235,26 @@ fn address(own: Option<&str>, services: &[&Service]) -> Option<String> {
     })
 }
 
+/// Cómo llama su máquina a este servicio, para no proponer lo que se acaba de borrar.
+pub async fn seen_as(state: &AppState, service: &Service) -> Vec<String> {
+    let seen = state.seen.0.lock().await;
+    let found = seen.get(&service.host_id).into_iter().flat_map(|report| &report.found);
+    // Detrás del 80 o del 443 suele haber un proxy, que es otra cosa.
+    let shared = |f: &Found| matches!(f.port, Some(80 | 443)) && !same_name(service, f);
+    found.filter(|f| same(service, f) && !shared(f)).map(key).collect()
+}
+
 /// ¿Es un servicio que ya está? Por su puerto o por su nombre.
 fn same(service: &Service, found: &Found) -> bool {
     let port = service.url.as_deref().and_then(|url| Url::parse(url).ok()?.port_or_known_default());
-    let name = slugify(&found.name);
     (found.port.is_some() && port == found.port)
         || same_page(service.url.as_deref(), Some(&found.labels.href))
-        || name == service.id
+        || same_name(service, found)
+}
+
+fn same_name(service: &Service, found: &Found) -> bool {
+    let name = slugify(&found.name);
+    name == service.id
         || name == slugify(&service.name)
         || service.alias.as_deref().is_some_and(|alias| slugify(alias) == name)
 }
