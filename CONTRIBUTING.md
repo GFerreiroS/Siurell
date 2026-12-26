@@ -16,4 +16,14 @@ To build it, see [docs/development.md](docs/development.md). Before sending a ch
 
 What it isn't meant to be: a tool to manage containers, a dashboard with many users, or a program that phones home.
 
+## Versions
+
+Three numbers, as in `1.4.2`:
+
+- The first changes with a rewrite or a big milestone. `1.0.0` will be the first version considered finished.
+- The second, when there are new features: one, or several that were ready around the same time.
+- The third, for everything else: fixes, changes to a feature that was already there, and small things.
+
+## License
+
 Your changes are published under the same license, the [AGPL 3.0 or later](LICENSE).
