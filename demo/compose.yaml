@@ -27,3 +27,6 @@ networks:
   demo:
     name: siurell-demo
     internal: true
+    # Without it, the demo could still reach whatever listens on this machine. Needs Docker 28 or later.
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

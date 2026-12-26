@@ -318,6 +318,8 @@ def main():
         print(f"{base}  password: {PASSWORD}  (Ctrl+C to stop)", flush=True)
         while child.poll() is None:
             at = time.time()
+            if args.public and at - now > DAY:
+                break  # Docker starts it again, with today's dates
             for machine in MACHINES:
                 api("POST", "/machine", report(machine, at), keys[machine[1]])
             for host, name, *_ in SERVICES:
