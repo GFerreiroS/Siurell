@@ -684,12 +684,8 @@ es 'Archivos que otros pueden abrir' 0 "$(find "$tmp/datos" -name 'dashboard.db*
 
 if grep -q '^internal error' "$tmp/log"; then
 	printf '\nErrores internos del servidor:\n'
-	grep '^internal error' "$tmp/log"
-fi
-# El detalle de los errores 500 solo lo sabe el servidor.
-if [ "$fallos" -gt 0 ]; then
-	grep 'internal error' "$tmp/log" | sort | uniq -c | while read -r linea; do
-		printf 'Log del servidor: %s\n' "$linea"
+	grep '^internal error' "$tmp/log" | sort | uniq -c | while read -r linea; do
+		printf '%s\n' "$linea"
 		[ -z "${GITHUB_ACTIONS:-}" ] || printf '::error title=Server log::%s\n' "$linea"
 	done
 fi
