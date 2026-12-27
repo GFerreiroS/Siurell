@@ -686,5 +686,12 @@ if grep -q '^internal error' "$tmp/log"; then
 	printf '\nErrores internos del servidor:\n'
 	grep '^internal error' "$tmp/log"
 fi
+# El detalle de los errores 500 solo lo sabe el servidor.
+if [ "$fallos" -gt 0 ]; then
+	grep 'internal error' "$tmp/log" | sort | uniq -c | while read -r linea; do
+		printf 'Log del servidor: %s\n' "$linea"
+		[ -z "${GITHUB_ACTIONS:-}" ] || printf '::error title=Server log::%s\n' "$linea"
+	done
+fi
 printf '\n%s comprobaciones, %s fallos\n' "$total" "$fallos"
 [ "$fallos" -eq 0 ]
