@@ -368,6 +368,8 @@ pub struct Preferences {
     pub sunday_first: bool,
     /// No buscar fuera el logo de cada servicio.
     pub no_logos: bool,
+    /// No preguntar si ha salido una versión de Siurell.
+    pub no_updates: bool,
     /// Los paneles de Home en cada tema. El que no está usa los suyos.
     pub panels: BTreeMap<Theme, Vec<Panel>>,
 }

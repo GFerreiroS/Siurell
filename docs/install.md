@@ -178,6 +178,9 @@ It closes every open session.
 
 ## Updating
 
+Once a day Siurell asks GitHub if there is a new version and tells you in **Settings** and in Activity, and in Discord if
+you use it. GitHub only sees your server's IP address, and nothing is installed by itself. You can turn it off in Settings.
+
 ```sh
 docker compose pull && docker compose up -d
 ```

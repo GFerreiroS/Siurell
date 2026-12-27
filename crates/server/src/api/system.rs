@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use siurell_shared::{BenchResult, BenchTest, Components, PAYLOAD_BYTES, SystemStatus};
+use siurell_shared::{BenchResult, BenchTest, Components, PAYLOAD_BYTES, SystemStatus, Update};
 
 use crate::{
     api::machine,
@@ -13,6 +13,7 @@ use crate::{
     auth::Admin,
     bench, components,
     error::{ApiError, ApiResult},
+    update,
 };
 
 pub fn routes() -> Router<AppState> {
@@ -20,6 +21,7 @@ pub fn routes() -> Router<AppState> {
         .route("/system", get(system_status))
         .route("/components", get(index))
         .route("/components/check", post(check))
+        .route("/update", get(show_update).post(check_update))
         .route("/benchmark/payload", get(payload))
         .route("/benchmark/{test}", post(benchmark))
 }
@@ -48,6 +50,14 @@ async fn check(_: Admin, State(state): State<AppState>) -> StatusCode {
         });
     }
     StatusCode::ACCEPTED
+}
+
+async fn show_update(_: Admin, State(state): State<AppState>) -> ApiResult<Json<Update>> {
+    update::show(&state.db).await.map(Json)
+}
+
+async fn check_update(_: Admin, State(state): State<AppState>) -> ApiResult<Json<Update>> {
+    update::ask(&state).await.map(Json)
 }
 
 async fn payload(_: Admin) -> Vec<u8> {

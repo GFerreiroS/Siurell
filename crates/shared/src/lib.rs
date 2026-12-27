@@ -20,6 +20,7 @@ mod ssh;
 mod system;
 pub mod theme;
 mod today;
+mod update;
 
 pub use activity::*;
 pub use apps::*;
@@ -42,6 +43,7 @@ pub use ssh::*;
 pub use system::*;
 pub use theme::{OwnTheme, ThemeFile};
 pub use today::*;
+pub use update::*;
 
 use serde::{Deserialize, Serialize};
 

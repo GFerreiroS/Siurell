@@ -39,11 +39,12 @@ const LONGEST: Duration = Duration::from_secs(2 * 60 * 60);
 const MAX_REPORT: usize = 64 * 1024;
 
 /// Lo que tocaría la máquina de verdad o saldría a la red.
-const CLOSED: [&str; 12] = [
+const CLOSED: [&str; 13] = [
     "/api/v1/backup",
     "/api/v1/ssh",
     "/api/v1/system",
     "/api/v1/components",
+    "/api/v1/update",
     "/api/v1/benchmark",
     "/api/v1/discord",
     "/api/v1/repositories",

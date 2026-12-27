@@ -15,6 +15,7 @@ use super::{
     connect::Commands,
     found::{DeletedSection, IgnoredSection},
     holidays::HolidaySection,
+    info::Now,
     security::SecuritySections,
     services::{
         groups::{GroupList, Kind},
@@ -25,6 +26,7 @@ use super::{
     today::WeatherSection,
 };
 use crate::{
+    look::use_look,
     store::use_store,
     ui::{Confirm, TextField, copy},
 };
@@ -39,6 +41,7 @@ pub fn General() -> impl IntoView {
         <HolidaySection />
         <HiddenSection />
         <BackupSection />
+        <UpdateSection />
     }
 }
 
@@ -460,6 +463,69 @@ fn BackupSection() -> impl IntoView {
                     with the password that backup had.",
                     file.with(|f| f.as_ref().map(web_sys::File::name)).unwrap_or_default(),
                 )) />
+        </section>
+    }
+}
+
+/// Si ha salido una versión nueva. Solo lo dice: se instala como cada uno lo tenga puesto.
+#[component]
+fn UpdateSection() -> impl IntoView {
+    let store = use_store();
+    let look = use_look();
+    let now = Now::start();
+    let update = RwSignal::new(store.last::<siurell_shared::Update>("/update"));
+    let busy = RwSignal::new(false);
+    spawn_local(async move {
+        match store.get("/update").await {
+            Ok(new) => drop(update.try_set(Some(new))),
+            Err(err) => store.notify_error(&err),
+        }
+    });
+    let check = move |_| {
+        busy.set(true);
+        spawn_local(async move {
+            match store.post("/update", &()).await {
+                Ok(new) => drop(update.try_set(Some(new))),
+                Err(err) => store.notify_error(&err),
+            }
+            busy.try_set(false);
+        });
+    };
+    let about = move || {
+        update.get().map(|update| {
+            let news = update.available().map(|version| {
+                view! {
+                    <strong>{format!("Siurell {version} is available. ")}</strong>
+                    <a href=update.url.clone() target="_blank" rel="noopener external">"What's new"</a>
+                    <br />
+                }
+            });
+            let checked =
+                update.checked_at.map(|at| format!(" Checked {}.", now.since_ms(at as f64 * 1000.0)));
+            let failed = update.failed.then_some(" GitHub couldn't be reached.");
+            view! { <p role="status">{news} {format!("You have {}.", update.version)} {checked} {failed}</p> }
+        })
+    };
+    view! {
+        <section class="settings-section">
+            <div>
+                <h2>"Updates"</h2>
+                <p>
+                    "Once a day Siurell asks GitHub if there is a new version and tells you here and under Activity. \
+                    It never installs anything by itself."
+                </p>
+            </div>
+            <div class="settings-choices">
+                {about}
+                <label class="check"><input type="checkbox" prop:checked=move || look.with(|look| !look.no_updates)
+                    on:change:target=move |ev| look.change(|look| look.no_updates = !ev.target().checked()) />
+                    <span>"Look for new versions"</span></label>
+                <div class="actions">
+                    <button class="quiet" disabled=busy on:click=check>
+                        {move || if busy.get() { "Checking…" } else { "Check now" }}
+                    </button>
+                </div>
+            </div>
         </section>
     }
 }

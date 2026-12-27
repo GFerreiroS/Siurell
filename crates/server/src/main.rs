@@ -21,6 +21,7 @@ mod net;
 mod ssh;
 mod system;
 mod today;
+mod update;
 mod validate;
 
 use std::{
@@ -153,6 +154,7 @@ async fn serve(db: db::Db, signals: db::Db, data_dir: PathBuf) -> Result<()> {
         tokio::spawn(github::run(state.clone()));
         tokio::spawn(today::run(state.clone()));
         tokio::spawn(holidays::run(state.clone()));
+        tokio::spawn(update::run(state.clone()));
     }
     if components::appliance() {
         tokio::spawn(components::run(state.clone()));

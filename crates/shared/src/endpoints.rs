@@ -577,6 +577,22 @@ pub const ENDPOINTS: &[Endpoint] = &[
     ),
     endpoint(
         Admin,
+        "GET",
+        "/api/v1/update",
+        "Is there a new version of Siurell",
+        "The installed version and the last one published on GitHub, looked up once a day unless it's off in Settings.",
+        "",
+    ),
+    endpoint(
+        Admin,
+        "POST",
+        "/api/v1/update",
+        "Look for a new version of Siurell now",
+        "Returns the same as the GET. It only looks: nothing is installed.",
+        "",
+    ),
+    endpoint(
+        Admin,
         "POST",
         "/api/v1/benchmark/{test}",
         "Benchmark the server",

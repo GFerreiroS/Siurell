@@ -526,6 +526,8 @@ es 'El script cuenta por qué falla' 1 "$(grep -c 'invalid_token.*401$' "$tmp/sa
 printf '[{"id":"busybox","version":"1.0"}]' >"$tmp/componentes.json"
 admin GET /components
 es 'Versiones de lo que lleva' '1.0 true true' "$(jq -r '[(.components[] | select(.id == "busybox") | .version), any(.components[]; .id == "sqlite"), any(.components[]; .group == "library")] | map(tostring) | join(" ")' "$tmp/cuerpo")"
+admin GET /update
+es 'Versión instalada, sin preguntar todavía' 'string null false' "$(jq -r '"\(.version | type) \(.latest) \(.failed)"' "$tmp/cuerpo")"
 mkdir "$tmp/bin"
 cat >"$tmp/bin/docker" <<FIN
 #!/bin/sh

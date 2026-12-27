@@ -1771,6 +1771,32 @@ paths:
           description: It has started, or it was already running. `checking` in `/components` says when it ends.
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /update:
+    get:
+      tags: [This server]
+      operationId: getUpdate
+      summary: Is there a new version of Siurell
+      description: Looked up on GitHub once a day, unless `no_updates` is on in the preferences.
+      responses:
+        '200':
+          description: The installed version and the last one published.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Update' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+    post:
+      tags: [This server]
+      operationId: checkUpdate
+      summary: Look for a new version of Siurell now
+      description: It only looks, nothing is installed. Asked again within a minute, it answers the same.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200':
+          description: What GitHub has answered. If it couldn't be reached, `failed` is true.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Update' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /benchmark/payload:
     get:
       tags: [This server]
@@ -2657,6 +2683,16 @@ components:
         url: { type: [string, 'null'] }
         failed: { type: boolean, description: "The last lookup failed: `latest` is from before." }
 
+    Update:
+      type: object
+      required: [version, latest, url, checked_at, failed]
+      properties:
+        version: { type: string, description: The one installed. }
+        latest: { type: [string, 'null'], description: "`null` until it is known." }
+        url: { type: [string, 'null'], description: What is new in the latest one. }
+        checked_at: { type: [integer, 'null'], description: Seconds since 1970. }
+        failed: { type: boolean, description: "The last lookup failed: `latest` is from before." }
+
     SystemStatus:
       type: object
       required:
@@ -2740,6 +2776,7 @@ components:
         fahrenheit: { type: boolean }
         sunday_first: { type: boolean }
         no_logos: { type: boolean, description: Don't look for the logo of new services on the internet. }
+        no_updates: { type: boolean, description: Don't ask GitHub if there is a new version of Siurell. }
         panels:
           type: object
           description: By theme. A theme that isn't here uses its own panels.
