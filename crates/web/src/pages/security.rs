@@ -2,8 +2,8 @@
 use leptos::{ev::SubmitEvent, prelude::*, task::spawn_local};
 use qrcodegen::{QrCode, QrCodeEcc};
 use siurell_shared::{
-    NewPasskey, OpenSession, Passkey, PasskeyChallenge, PasskeyStart, RecoveryCodes, Security, Session,
-    TwoStepOff, TwoStepOn, TwoStepSecret,
+    NewPasskey, OpenSession, Passkey, PasskeyChallenge, PasskeyStart, RecoveryCodes, Security, TwoStepOff,
+    TwoStepOn, TwoStepSecret,
 };
 
 use super::info::moment;
@@ -350,7 +350,7 @@ fn SessionSection(security: RwSignal<Option<Security>>, load: Callback<()>) -> i
             match store.post::<()>("/logout", &()).await {
                 Ok(()) => {
                     store.overview.set(None);
-                    store.session.set(Some(Session::default()));
+                    store.signed_out(true);
                 }
                 Err(err) => {
                     busy.set(false);

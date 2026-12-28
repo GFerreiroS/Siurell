@@ -121,8 +121,8 @@ impl Store {
             });
         }
         // La sesión ha caducado: vuelve a la pantalla de entrada.
-        if status == 401 && path != "/login" {
-            self.session.set(Some(Session::default()));
+        if status == 401 && !path.starts_with("/login") && self.signed_in() {
+            self.signed_out(false);
         }
         let (code, message) = serde_json::from_str::<ErrorBody>(&text).map_or_else(
             |_| (String::new(), format!("Siurell answered with error {status}.")),

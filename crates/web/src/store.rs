@@ -37,6 +37,8 @@ pub struct Store {
     /// Lo último que contestó cada ruta: al volver a una página se ve al momento, y luego se pone al día.
     answers: StoredValue<HashMap<String, String>>,
     toasts: StoredValue<u32>,
+    /// Ha salido con el botón: que no se le pida entrar otra vez al momento.
+    left: StoredValue<bool>,
 }
 
 impl Store {
@@ -50,6 +52,7 @@ impl Store {
             changes: StoredValue::new(0),
             answers: StoredValue::new(HashMap::new()),
             toasts: StoredValue::new(0),
+            left: StoredValue::new(false),
         }
     }
 
@@ -92,6 +95,28 @@ impl Store {
                 o.as_ref().and_then(|o| o.hosts.iter().find(|host| Some(&host.id) == o.own_host.as_ref()));
             own.map_or_else(|| "This server".into(), |host| host.name.clone())
         })
+    }
+
+    /// La sesión ya no vale, porque la persona ha salido o porque ha caducado.
+    pub fn signed_out(self, on_purpose: bool) {
+        self.left.set_value(on_purpose);
+        self.session.set(Some(Session::default()));
+        // El servidor dice si se puede volver a entrar con una clave de acceso.
+        spawn_local(async move {
+            if let Ok(session) = self.get::<Session>("/session").await
+                && !self.signed_in()
+            {
+                self.session.set(Some(session));
+            }
+        });
+    }
+
+    pub fn signed_in(self) -> bool {
+        self.session.with_untracked(|s| s.as_ref().is_some_and(|s| s.authenticated))
+    }
+
+    pub fn left_on_purpose(self) -> bool {
+        self.left.get_value()
     }
 
     /// Una demo pública: no enseña la máquina en la que funciona.

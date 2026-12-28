@@ -1,9 +1,12 @@
 //! Entrada con contraseña. La primera vez se crea aquí, o por consola si así se ha instalado.
+use std::time::Duration;
+
+use gloo_timers::future::sleep;
 use leptos::{ev::SubmitEvent, html, prelude::*, task::spawn_local, wasm_bindgen::JsCast};
 use siurell_shared::{
     LoginRequest, MAX_PASSWORD, MIN_PASSWORD, PasskeyChallenge, Session, Setup as SetupRequest,
 };
-use web_sys::HtmlInputElement;
+use web_sys::{AbortController, HtmlInputElement};
 
 use crate::{
     api::ApiErr,
@@ -46,11 +49,22 @@ fn PasswordForm() -> impl IntoView {
             .map(|err| err.message)
     };
 
+    // La pregunta que hay en pantalla. El navegador no admite dos a la vez.
+    let asking = StoredValue::new_local(None::<AbortController>);
+    let stop = move || {
+        if let Some(asked) = asking.try_update_value(Option::take).flatten() {
+            asked.abort();
+        }
+    };
+    on_cleanup(stop);
+
     let submit = move |ev: SubmitEvent| {
         ev.prevent_default();
         if busy.get_untracked() {
             return;
         }
+        // Ha preferido la contraseña.
+        stop();
         busy.set(true);
         error.set(None);
         spawn_local(async move {
@@ -81,29 +95,65 @@ fn PasswordForm() -> impl IntoView {
     };
 
     // Solo se ofrece si hay alguna para esta dirección.
-    let has_passkey =
-        passkey::supported() && store.session.with_untracked(|s| s.as_ref().is_some_and(|s| s.passkeys));
-    let use_passkey = move |_| {
-        if busy.get_untracked() {
-            return;
-        }
-        busy.set(true);
-        error.set(None);
+    let has_passkey = Memo::new(move |_| {
+        passkey::supported() && store.session.with(|s| s.as_ref().is_some_and(|s| s.passkeys))
+    });
+    // `alone`: nadie ha pulsado el botón. Mientras tanto se puede escribir la contraseña, y cerrar la pregunta no
+    // es un error.
+    let ask = move |alone: bool| {
+        stop();
+        let Ok(abort) = AbortController::new() else { return };
+        let signal = abort.signal();
+        asking.set_value(Some(abort));
         spawn_local(async move {
-            let result = async {
+            // Una pestaña abierta por detrás espera a que se mire.
+            while alone && document().hidden() && !signal.aborted() {
+                sleep(Duration::from_millis(300)).await;
+            }
+            if signal.aborted() {
+                return;
+            }
+            if !alone {
+                busy.set(true);
+                error.set(None);
+            }
+            let own = |message| ApiErr { status: 0, code: String::new(), message };
+            let signed = async {
                 let start = store.get::<PasskeyChallenge>("/login/passkey").await?;
-                let own = |message| ApiErr { status: 0, code: String::new(), message };
-                let proof = passkey::sign(&start).await.map_err(own)?;
-                store.post::<Session>("/login/passkey", &proof).await
+                passkey::sign(&start, &signal).await.map_err(own)
             };
-            match result.await {
+            let proof = match signed.await {
+                Ok(proof) => proof,
+                Err(err) => {
+                    if !alone {
+                        busy.try_set(false);
+                        error.try_set(Some(err));
+                    }
+                    return;
+                }
+            };
+            if signal.aborted() {
+                return;
+            }
+            busy.set(true);
+            match store.post::<Session>("/login/passkey", &proof).await {
                 Ok(session) => store.session.set(Some(session)),
                 Err(err) => {
-                    busy.set(false);
-                    error.set(Some(err));
+                    busy.try_set(false);
+                    error.try_set(Some(err));
                 }
             }
         });
+    };
+    Effect::new(move |_| {
+        if has_passkey.get() && !store.left_on_purpose() {
+            ask(true);
+        }
+    });
+    let use_passkey = move |_| {
+        if !busy.get_untracked() {
+            ask(false);
+        }
     };
 
     view! {
@@ -123,9 +173,9 @@ fn PasswordForm() -> impl IntoView {
             {move || message("").map(|text| view! { <p class="form-error">{text}</p> })}
             <div class="actions">
                 <button disabled=busy>{move || if busy.get() { "Checking…" } else { "Sign in" }}</button>
-                {has_passkey.then(|| view! {
+                <Show when=move || has_passkey.get()>
                     <button type="button" class="quiet" disabled=busy on:click=use_passkey>"Use a passkey"</button>
-                })}
+                </Show>
             </div>
         </form>
     }

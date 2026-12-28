@@ -6,7 +6,7 @@ use leptos::prelude::*;
 use siurell_shared::{NewPasskey, PasskeyChallenge, PasskeyProof};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{CredentialCreationOptions, CredentialRequestOptions, DomException};
+use web_sys::{AbortSignal, CredentialCreationOptions, CredentialRequestOptions, DomException};
 
 /// Solo con https y un nombre: en una dirección IP el navegador no las deja usar.
 pub fn supported() -> bool {
@@ -53,10 +53,11 @@ pub async fn create(start: &PasskeyChallenge) -> Result<NewPasskey, String> {
     })
 }
 
-/// Firma con la que elija la persona.
-pub async fn sign(start: &PasskeyChallenge) -> Result<PasskeyProof, String> {
+/// Firma con la que elija la persona. `stop` retira la pregunta.
+pub async fn sign(start: &PasskeyChallenge, stop: &AbortSignal) -> Result<PasskeyProof, String> {
     let options = object(&[("challenge", bytes(&start.challenge)?), ("userVerification", "required".into())]);
-    let options = object(&[("publicKey", options)]).unchecked_into::<CredentialRequestOptions>();
+    let options = object(&[("publicKey", options), ("signal", stop.into())]);
+    let options = options.unchecked_into::<CredentialRequestOptions>();
     let found = window().navigator().credentials().get_with_options(&options);
     let found = JsFuture::from(found.map_err(|err| explain(&err))?).await.map_err(|err| explain(&err))?;
     let answer = field(&found, "response")?;

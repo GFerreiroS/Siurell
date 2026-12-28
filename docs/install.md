@@ -155,7 +155,7 @@ the database is three files that go together.
 
 - **Passkeys**, in **Settings, Access**: get in with your fingerprint, your face or a password manager such as Bitwarden,
   without the password or a code. Browsers only allow them on `https` and with a name, not an IP address, and each one
-  works only at the address where you added it.
+  works only at the address where you added it. Once you have one, the sign-in page asks for it as soon as it opens.
 - **Two-step sign-in**, in the same place: besides the password, a code from an app on your phone. Turn it on if Siurell
   can be reached from the internet, also if you use passkeys: the password still works. It gives you eight recovery codes for when you don't have the phone.
 - **Failed attempts**: every 5 in a row you have to wait longer, from 5 minutes to a day. Someone trying passwords
